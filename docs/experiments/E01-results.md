@@ -103,3 +103,7 @@ uv run --group research python -I research/experiments/e01/summarize.py
 ```
 
 The main run takes about 17 minutes with 8 processes, the rest a few minutes. Seed 0 throughout; networks with seeds 0–4.
+
+## Follow-up
+
+The exploratory follow-up [E01b](E01b-results.md) looked for the cause of the C1 gap. The blocked cross-validation over-smooths; random folds narrow the gap a little (A1-5: +0.0041 ± 0.0014). The psychometric function is not the cause. A gap of about 0.002–0.004 remains at threshold distances. The E01 verdict stays as it is.
