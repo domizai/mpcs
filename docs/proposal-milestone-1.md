@@ -174,6 +174,8 @@ The third gate was moved forward because of the picker. A slider is uniform when
 
 ## Milestone 2 plan: data pipeline
 
+**Status 14 Nov 2026: complete.** See [docs/datasets/pipeline.md](datasets/pipeline.md). All steps done except the loaders for the shape-check sets (Huang, RIT-DuPont, Koenderink, Wright), which were deferred because E01, E02 and the suprathreshold gate don't need them. 88 tests pass.
+
 Small steps, each ending with a short report:
 
 1. **Fetch script** for all sources at pinned versions (pool commit, the OSF files listed in the protocol, CIE tables), with file hashes. Raw files stay untouched and are git-ignored. No pickle files are downloaded.
