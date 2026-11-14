@@ -158,6 +158,9 @@ Protocol: experiments document.
 | 14 Nov 2026 | Reference: CIE 1931 2°, D65 (0.3127, 0.3290), white at 100 cd/m², neutral medium surround. CIE 2006 only for sensitivity checks. |
 | 14 Nov 2026 | dP = 1 is Hong's 66.7 % threshold; free scale per other dataset. Input coordinates (x, y, log Y). Dark-surround data form a separate group. |
 | 14 Nov 2026 | Hong's trial data will be downloaded in Milestone 2 and used for research only, since no data licence is declared. |
+| 14 Nov 2026 | Purpose: the space is the basis for a perceptually uniform hue/chroma/lightness colour picker. |
+| 14 Nov 2026 | Licensing (code licence, copyright holder, data terms, legal review) is deferred until publication. Until then, research use only. The licence analysis in the register (section 6) remains the starting point. |
+| 14 Nov 2026 | Name: **MPCS (Modulated Perceptual Color Space)**, package `mpcs`. On npm `mpcs` is free. On PyPI it is taken by an unrelated package, so at publication the distribution needs a different name (e.g. `mpcs-color`, free as of 14 Nov 2026), while the import name stays `mpcs`. |
 
 ## Gates
 
@@ -165,7 +168,9 @@ Protocol: experiments document.
 |---|---|---|
 | After E01 | An analytical model comes close to the authors' model on held-out trials (criteria in the protocol) | Stop, or rethink the observation model and method |
 | After E02 | A spatially varying G beats a constant G in 3D by more than the observer noise | The data can't support a new 3D space. Continue as a benchmark and metric report (result 2). |
-| Before Milestone 4 | Suprathreshold test: does a distance built from G predict COMBVD and OSA-UCS differences, with or without a compression of distance? | Add a documented compression layer, or restrict the claims to small differences |
+| After E02, before any coordinate work | Suprathreshold test: do distances built from G predict the suprathreshold differences (COMBVD) and the equal-step scales (OSA-UCS, Munsell), with or without a compression of distance? | Add a documented compression layer, or build the picker's scales on appearance data instead of G |
+
+The third gate was moved forward because of the picker. A slider is uniform when equal slider steps look like equal steps, and those steps are several times threshold. That is exactly where the non-Riemannian risk applies (weights and risks, risk 1). This has to be known before the coordinate transformation is designed.
 
 ## Milestone 2 plan: data pipeline
 
@@ -175,14 +180,12 @@ Small steps, each ending with a short report:
 2. **One loader per discrimination dataset.** Each turns the native data into a common internal form: centre in absolute XYZ, matrix or trial in the coordinates u, data type, observer, adaptation group, uncertainty. The native values are kept alongside.
 3. **Consistency tests per dataset:** the unit checks already done, positive definiteness, counts against the papers, round trips of every coordinate conversion.
 4. **Hong loader:** trial files, plus a check that the authors' thresholds can be reproduced from their calibration.
-5. **Plots:** ellipses in xy, sections through ellipsoids, coverage of the domain.
-6. **Short documentation** of the pipeline in `docs/datasets/`.
+5. **Loaders for the suprathreshold gate:** COMBVD, OSA-UCS and Munsell renotation, with their whites documented. Munsell's source page reserves all rights, so its data are used for research only and never shipped.
+6. **Plots:** ellipses in xy, sections through ellipsoids, coverage of the domain.
+7. **Short documentation** of the pipeline in `docs/datasets/`.
 
 New dependencies for this milestone: scipy (numerics) and matplotlib (plots). PyTorch follows at the start of Milestone 3.
 
-## Open questions for you
+## Open questions
 
-1. **What is the space for at Bodara?** For designers' palettes and gradients, the suprathreshold risk weighs more, and the suprathreshold gate should move earlier. For research, tolerances or a public library, the current order fits.
-2. **Data licence from Hong et al.** Should I draft a request to the authors for you to send? Not urgent; research use is unaffected.
-3. **Legal review.** When should a specialist look at the licence situation? At the latest before the first public release.
-4. **Package name.** `hslp`, taken from your venv prompt, is a placeholder. Keep it or choose another?
+None blocking Milestone 2. Licensing questions are collected for publication (decisions table).

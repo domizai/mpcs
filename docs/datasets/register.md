@@ -305,7 +305,7 @@ Not used for fitting G. Listed by what they could contribute later; all entries 
 1. **Core training data for G.** Proposal: the type M, T and A sets only. Type S (Luo & Rigg, Alder, Huang, RIT-DuPont, Koenderink) is used to check shape, not fitted, because its scale and possibly its shape differ from threshold data.
 2. **Scale per dataset and observer.** Matching SDs, thresholds and adjustment steps differ in absolute size, and the conversion between them is not established. The fit should estimate one scale factor per dataset (and per observer where available) and compare only shapes across sets. This needs your agreement, because it gives up any claim about the absolute size of a JND from pooled data.
 3. **Wyszecki & Fielder scaling.** Until the factor of 1.28 is explained, only the shape of these ellipsoids is used.
-4. **Hong 2026 raw trials.** They are on OSF (size not checked). They are the only open trial-level data and the best fit for a psychometric likelihood. Download in Milestone 2? The data have no declared licence, so I suggest asking the authors for one. I won't contact anyone without your go-ahead.
+4. **Hong 2026 raw trials.** Decided: downloaded in Milestone 2 (about 10 MB needed, see the experiment protocol) and used for research only. Since the library ships no data, no licence request to the authors is needed.
 5. **No open 3D threshold data.** The luminance direction of G depends on three colour-matching studies from 1949 to 1971. Should castleCSF (detection thresholds) be examined as a modern supplement?
 6. **Legal check.** Before any data, or parameters fitted to it, ship with an open-source release, a specialist should review section 6. This register is not legal advice.
 
