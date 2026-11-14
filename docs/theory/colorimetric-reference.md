@@ -95,11 +95,11 @@ The difference between Illuminant C (x 0.3101, y 0.3162) and D65 is small. For t
 
 **Step 4: absolute luminance.** Datasets at 1 to 117 cd/m² are not rescaled to a common luminance. Their luminance is an input to G, and the domain of validity of the fitted G is stated in absolute terms. Brown & MacAdam is the only threshold-level dataset spanning a luminance range (1.1–37 cd/m²), so the luminance dependence of G is constrained only there.
 
-## 6. Open points
+## 6. Decisions (14 November 2026)
 
-1. Confirm the reference viewing condition: D65 white at 100 cd/m², neutral medium surround.
-2. Confirm CIE 1931 2° as the primary observer, with CIE 2006 used only for sensitivity checks.
-3. Handling of dark-surround data: as a covariate with a separate scale (my proposal), or excluded entirely.
+1. Reference viewing condition: D65 white at 100 cd/m², neutral medium surround.
+2. Primary observer CIE 1931 2°, with CIE 2006 used only for sensitivity checks.
+3. Dark-surround data enter as a separate group with their own scale factor, and are reported separately before pooling.
 
 ## Sources
 

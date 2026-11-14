@@ -121,11 +121,9 @@ For the G model this has two consequences:
 - G must be smooth enough to compute curvature, which needs second derivatives. That is another reason for smooth activations and smooth parametrisations.
 - The fitted G's curvature is a diagnostic in Milestone 3. It shows in advance how much any coordinate system in Milestone 4 will have to distort.
 
-## 9. Open points
+## 9. Decisions (14 November 2026)
 
-1. Confirm dP = 1 as Hong's 66.7 % oddity threshold, with a free scale for every other dataset.
-2. Confirm (x, y, log Y) as the model's input coordinates, with log LMS as the comparison.
-3. Download Hong's raw trials from OSF (no data licence declared; research use only for now).
-4. First experiment (step 1.6, brief 14.14): I'll propose concrete configurations. Two candidates:
-   - **Hong 2026, 2D:** dense, raw trials, built-in validation trials. It tests the method but says nothing about luminance.
-   - **Brown & MacAdam plus Wyszecki & Fielder, 3D:** tests the actual 3D question, with sparse, old data.
+1. dP = 1 is Hong's 66.7 % oddity threshold; every other dataset gets a free scale factor.
+2. The model's input coordinates are (x, y, log Y), with log LMS as the comparison.
+3. Hong's raw trials will be downloaded from OSF in Milestone 2. No data licence is declared, so for now they're used for research only.
+4. The first experiment is specified in [docs/experiments/E01-E02-metric-prototype.md](../experiments/E01-E02-metric-prototype.md).
