@@ -242,6 +242,8 @@ None of these is a reason to drop the pool, but together they mean nothing in it
 - Alder 1982 is said to replicate MacAdam's method. It used ratio judgements of surface pairs against a standard pair. (V)
 - Hong 2026: the display white is given as about 300 cd/m². The calibration in the same folder and on OSF gives 190.7 cd/m². (C, V)
 - Koenderink 2026: the display is "assumed" to be sRGB. The journal version reports a measured display. (V)
+- COMBVD: the metadata gives "CIE 1931 2°" for all pairs. The tristimulus values in the raw file use three different whites. The D65 white (0.9481, 1, 1.0733) is the CIE 1964 **10°** value, which covers 3,065 of 3,813 pairs (all of Leeds, RIT-DuPont and Witt, and most of BFD-P). The C white (0.9807, 1, 1.1823) is the 1931 2° value (200 pairs). A third white, "M" (548 pairs), matches no standard illuminant. The observer cannot be converted without spectra, so the loader records it per pair. (C)
+- Munsell renotation ("real" subset): chip 2.5Y 8/20 lies on the CIE 1931 spectrum locus, which is physically implausible for a paint sample. (C)
 - MacAdam's observer PGN is "Perley G. Nutting Jr." in one file and "Pinkneey" in another. Wyszecki & Fielder's abstract names P. G. Nutting Jr.; "Pinkneey" has no source. (V)
 
 **Licence statements**
