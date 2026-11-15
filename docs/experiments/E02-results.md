@@ -169,3 +169,115 @@ Luminance angle θ, median: data 15.7° (Brown & MacAdam) and 20.8° (Wyszecki &
 - **For E02-4:**
   - The models will be compared with CAM16-UCS as the strongest baseline.
   - The floor ÷ √2 estimate is reported next to the observer-pair floors, so that the fraction of the gap a model closes (criterion C1) has a sensible endpoint.
+
+## Step 4: main run
+
+### Plan, fixed before running (15 November 2026)
+
+Before writing this, only single training fits had been timed; no held-out score had been computed. Configuration: `research/experiments/e02/config.yaml`.
+
+**Common to every fit**
+- Lognormal likelihood with one shared σ (amendment 2). One free scale per observer.
+- Each model starts from the A0 fit on the same training data.
+- L-BFGS with at most 2,000 iterations. Networks first get 2,000 Adam steps at learning rate 10⁻³ (protocol).
+
+**Models.** Each non-constant model is fitted in the three variants: xy-only, with luminance term, and full 3D.
+
+| ID | Field | Notes |
+|---|---|---|
+| A0 | constant | The comparison model for C1, with no S₁: the protocol's 6 parameters. Also reported: A0 with luminance term. |
+| A1-1, A1-2 | polynomial of degree 1, 2 | |
+| A2 | thin-plate spline | Centres at the distinct training centres. |
+| B-tanh, B-silu | MLP, two hidden layers of 16 | Seed 0 in cross-validation; seeds 0–4 in the final fits, with the mean over seeds reported. |
+
+**Data sets and splits.** There are four training sets: all training studies ("all"), and the three leave-one-study-out training sets.
+- **Choosing μ:** within each training set, random 5-fold cross-validation over ellipsoids (amendment 1).
+  - Grid: 0, 0.001, 0.003, 0.01, 0.03, 0.1, 0.3, 1, 3.
+  - Score: mean squared affine-invariant distance on the held-out ellipsoids, with the observer scales from the training fit.
+  - For each model and variant, μ\* is the grid value with the lowest score.
+  - For each model, the variant with the lowest score at its μ\* is chosen within that training set.
+- **Leave one study out:**
+  - Fit on two studies, predict the third, with a free scale per held-out observer.
+  - S₁ is frozen at 0 when Brown & MacAdam is held out.
+  - Full 3D is reported in that fold, but it can't learn anything about the luminance direction there.
+- **Leave a region out:**
+  - Six blocks with equal numbers of distinct training centres, formed by hue angle around illuminant C. Each is held out once.
+  - μ\* and the variant are those chosen on "all". There is no nested cross-validation, because this split doesn't choose anything.
+  - Held-out ellipsoids are scored with the observer scales from the training fit.
+  - Networks use seed 0 only.
+
+**Decision rules**
+- **Best analytical model:** of A1-1, A1-2 and A2, each in its chosen variant, the one with the lowest cross-validation score on "all".
+- **C1:** pooled over the three leave-one-study-out folds, the best analytical model's median affine-invariant distance is lower than A0's by more than 2 SE.
+  - The SE comes from 2,000 bootstrap resamples of centres within each study; all ellipsoids of a resampled centre are kept together.
+  - Also reported: the same comparison per study, against A0 with luminance term, and against CAM16-UCS. Also reported: the fraction of the gap between A0 and floor ÷ √2 that the model closes, per study.
+- **Networks:** kept only if the better one beats the best analytical model in the same pooled comparison by more than 2 SE.
+- **Brown 1957** is not touched; that is step 5.
+
+**Implementation notes, added while the main run was running:**
+- **Smoke test.** The pipeline was first run with truncated settings (two μ values, 100 L-BFGS iterations, 50 Adam steps) to check that it runs end to end. Its numbers are not results, and nothing in the plan was changed after seeing them.
+- **Overflowing predictions.** The smoke test showed that a model can extrapolate so far that exp(S) overflows: full 3D trained without Brown & MacAdam, evaluated at 1 cd/m². Such a prediction now counts as AID = ∞, the worst value in every median, and the number of overflows is reported. Before this change the job crashed.
+- **Rerun after a failure-handling fix.** The first full run (kept in `research/results/e02/main_run1_failures/`) had two kinds of failure, both in the fold where Brown & MacAdam is held out, where only two luminance levels remain:
+  - Fits of A1-1 full 3D diverged during training: 5 jobs, 4 of them cross-validation folds that were then silently left out of the score.
+  - One B-silu full 3D seed made predictions so extreme that an observer's closed-form scale became NaN, which turned medians into NaN.
+
+  Both now count as the worst outcome, as decided for overflow. A diverged fit scores AID = ∞, and a cross-validation fold that diverges rules its μ out. For networks, a seed scoring ∞ makes the mean over seeds ∞ for that ellipsoid. Nothing else changed. The fits are deterministic, so all other jobs reproduce exactly. Selection and decision rules are as planned.
+
+### Results (15 November 2026)
+
+Run time 27 minutes on 16 processes; output in `research/results/e02/main/` (`summary.txt`, `summary.json`; fitted models on all training data in `models/`). Five fits diverged, all A1-1 full 3D in the fold without Brown & MacAdam, and count as AID = ∞.
+
+**Cross-validation** (random folds on all training data; mean squared AID on held-out ellipsoids at μ\*):
+
+| Model | xy-only | with luminance term | full 3D |
+|---|---|---|---|
+| A0 | **2.82** | 2.86 | |
+| A1-1 | 1.85 | 1.77 | **1.77** |
+| A1-2 | 1.59 | 1.52 | **1.49** |
+| A2 | 1.30 | **1.27** | 1.35 |
+| B-tanh | 1.43 | 1.53 | **1.28** |
+| B-silu | 1.44 | 1.32 | **1.08** |
+
+Bold: chosen variant. μ\* lies between 0.003 and 0.1 for all models; none sits at the edge of the grid except A0.
+
+**Leave one study out** (median AID on the held-out study, free scale per held-out observer):
+
+| Model | B&M | MacAdam | W&F | Pooled |
+|---|---|---|---|---|
+| A0 | 1.55 | 1.41 | 1.58 | 1.56 |
+| A1-2, luminance term | 1.50 | **0.93** | 1.58 | 1.47 |
+| A1-2, full 3D | 3.07 | 0.94 | 1.57 | 1.73 |
+| A2, luminance term | 1.38 | 0.97 | 1.50 | 1.40 |
+| A2, full 3D | **1.35** | 1.05 | 1.46 | 1.35 |
+| B-silu, xy-only | 1.39 | 1.17 | 1.59 | 1.47 |
+| B-silu, full 3D | 2.61 | 1.39 | 1.48 | 1.74 |
+| B-tanh, full 3D | 1.90 | 1.51 | 1.97 | 1.89 |
+| CAM16-UCS | 1.53 | 1.16 | **1.24** | 1.30 |
+| Floor ÷ √2 | 0.79 | – | 0.92 | |
+
+All configurations are in `summary.txt`.
+
+**Decision rules**
+- **Best analytical model:** A2 with luminance term (lowest cross-validation score of A1-1, A1-2, A2). It is also chosen in all three folds.
+- **C1 met.** In leave-one-study-out validation, A2 beats A0 by 0.164 ± 0.052 in median AID (3.1 SE). Against A0 with luminance term the margin is 0.190 ± 0.055 (3.4 SE). A2 closes 23 % of the gap between A0 and floor ÷ √2 for Brown & MacAdam, and 12 % for Wyszecki & Fielder.
+- **Networks not kept.** Both are clearly worse than A2 on held-out studies: B-tanh by 0.49 ± 0.06, B-silu by 0.35 ± 0.06.
+
+**Reading**
+- **A spatially varying G learnt from the data transfers to new studies better than a constant one, but only modestly.** It closes about a fifth of the way to what observer disagreement allows.
+- **The learnt model does not beat CAM16-UCS.** Pooled, A2 is behind by 0.10 ± 0.07 (1.4 SE, not significant either way). The comparison splits by study:
+  - A2 is better on MacAdam (0.97 vs 1.16) and on Brown & MacAdam (1.38 vs 1.53).
+  - CAM16-UCS is much better on Wyszecki & Fielder (1.24 vs 1.50). A model trained on the two older studies does not carry over to Wyszecki & Fielder's observers as well as CAM16-UCS does.
+- **Random cross-validation favours flexibility that does not transfer.**
+  - The networks and the full-3D variants have the best cross-validation scores; B-silu full 3D is best of all at 1.08. Yet they fail across studies.
+  - Full 3D breaks down when Brown & MacAdam is held out (A1-2: 3.07; A1-1 diverges). Without that study, the luminance direction is unconstrained.
+  - The luminance-term variant, chosen for A2, is the robust one.
+  - Random folds measure interpolation between ellipsoids of the same observers. They cannot see what changes between studies.
+- **On the networks:** with this much data, they don't look promising, so tuning their hyperparameters is not warranted at this stage.
+- **Leave a region out** (extrapolating to unseen chromaticities within the same observers):
+  - Structure helps much more here: A2 full 3D 1.11, A2 with luminance term 1.28, A0 1.59.
+  - The models learn real spatial structure. The weak point is the difference between studies and observers.
+- **The luminance term** (A2 on all training data), per decade of luminance: S₁ diagonal +1.00 and +0.68 in x and y, +0.26 for log Y.
+  - Chromatic thresholds would shrink to about 0.61 and 0.71 per decade, and the luminance threshold to 0.88.
+  - This is steeper than the raw trends of step 1 (WRJB 0.76, DLM 0.99, Weber for luminance). S₁ is conditional on the chromatic field, and the Brown & MacAdam centres at different luminances also lie at different chromaticities, so the two are partly confounded.
+  - To be examined in step 5 before it is relied on.
+- **Fit to the training data:** A2 reaches σ = 0.34, about the size of observer disagreement (0.32–0.37). A more flexible model could only fit the noise.
