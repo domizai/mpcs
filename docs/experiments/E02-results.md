@@ -104,3 +104,68 @@ The fitted G is compared with the true one at the training centres.
 - **For A2 and B,** μ = 0.1 was the best of the three values tried. The μ grid for E02-4 should extend further up.
 
 **Decision:** one shared σ for all studies, lognormal likelihood (protocol, E02 amendment 2).
+
+## Step 3: baselines (15 November 2026)
+
+No model has been fitted. Code: `research/src/mpcs_research/metric/baseline_metrics.py` (tests in `research/tests/test_baseline_metrics.py`, 124 tests in total pass). Script: `research/experiments/e02/baselines.py`; output in `research/results/e02/baselines.txt`. Brown 1957 is not used.
+
+### Method
+
+- **Metric tensors.** Each baseline gives a local metric in u at every ellipsoid centre:
+  - CIELAB, OKLab and CAM16-UCS: G = JᵀJ, with J the derivative of the space's coordinates with respect to u.
+  - CIEDE2000: G = J_Labᵀ H J_Lab, where H is the quadratic form that ΔE00² takes for small differences.
+
+  The tests check that these tensors reproduce each space's own distances for small steps to within 0.2 %.
+- **Scaling.** Each observer gets one free scale, as for the models.
+- **Viewing conditions** (amendment 1):
+  - illuminant C chromaticity
+  - adapting luminance = surround luminance from the register (MacAdam 24, Wyszecki & Fielder 6 cd/m²), and the stimulus luminance for Brown & MacAdam's dark surround
+  - OKLab gets XYZ adapted from C to D65 (CAT02)
+- **The white's luminance,** which the amendment left open:
+  - *Main rule:* the white surround is the white. For the dark surround, the stimulus is the white.
+  - *Sensitivity check:* CAM16's grey-world convention, white = 5 × adapting luminance.
+
+  Only CIEDE2000 and CAM16-UCS depend on this choice; CIELAB and OKLab shapes don't.
+
+### Results, main rule (median per study)
+
+| Baseline | Study | AID | Orientation | \|log axis ratio\| | \|log size\| | \|Δθ\| |
+|---|---|---|---|---|---|---|
+| CIELAB | MacAdam | 1.68 | 29.5° | 0.30 | 0.08 | |
+| | Brown & MacAdam | 2.05 | 16.9° | 0.24 | 0.18 | 23.1° |
+| | Wyszecki & Fielder | 1.65 | 19.5° | 0.30 | 0.17 | 13.6° |
+| CIEDE2000 | MacAdam | 1.73 | 23.8° | 0.43 | 0.25 | |
+| | Brown & MacAdam | 1.70 | 13.0° | 0.49 | 0.17 | 6.1° |
+| | Wyszecki & Fielder | 1.41 | 11.3° | 0.36 | 0.12 | 7.0° |
+| OKLab | MacAdam | 1.26 | 20.3° | 0.24 | 0.16 | |
+| | Brown & MacAdam | 1.63 | 15.0° | 0.20 | 0.17 | 7.5° |
+| | Wyszecki & Fielder | 2.11 | 15.8° | 0.22 | 0.14 | 8.2° |
+| CAM16-UCS | MacAdam | 1.16 | 13.3° | 0.37 | 0.16 | |
+| | Brown & MacAdam | 1.53 | 9.7° | 0.27 | 0.14 | 7.9° |
+| | Wyszecki & Fielder | 1.24 | 10.8° | 0.30 | 0.12 | 11.9° |
+| *Floor (observer vs observer)* | Brown & MacAdam | 1.12 | 11.5° | 0.17 | 0.12 | 10.2° |
+| | Wyszecki & Fielder | 1.30 | 7.8° | 0.25 | 0.11 | 9.2° |
+
+Luminance angle θ, median: data 15.7° (Brown & MacAdam) and 20.8° (Wyszecki & Fielder). The baselines give:
+
+| Baseline | Brown & MacAdam | Wyszecki & Fielder |
+|---|---|---|
+| CIELAB | 37.5° | 27.8° |
+| CIEDE2000 | 15.0° | 14.6° |
+| OKLab | 15.9° | 10.7° |
+| CAM16-UCS | 7.8° | 7.4° |
+
+### Reading
+
+- **The floor for a prediction is lower than the table suggests.**
+  - The floors compare two observers, each with their own scatter. A prediction compared with one observer carries only that observer's scatter.
+  - If observers scatter independently around a common geometry, a perfect "standard observer" would reach about the floor divided by √2: AID ≈ 0.8 for Brown & MacAdam and 0.9 for Wyszecki & Fielder.
+  - Read against this, no baseline is near the floor in any study.
+- **CAM16-UCS is the strongest baseline:** lowest affine-invariant distance in all three studies (1.16, 1.53, 1.24) and the best orientation. Its luminance angle is too small, though: 8° against 16–21°.
+- **CIELAB is the weakest.** Orientation errors reach 30° on MacAdam, and its luminance angle is about twice the measured one. CIEDE2000 corrects the luminance angle and the orientation, but distorts axis ratios.
+- **OKLab is inconsistent:** second best on MacAdam, worst on Wyszecki & Fielder (2.11).
+- **Brown & MacAdam is the hardest study for every baseline,** with dark surround and varying luminance.
+- **The white-luminance rule hardly matters.** Under the grey-world rule, CIEDE2000 improves by up to 0.18 and CAM16-UCS gets worse by 0.21 on Brown & MacAdam; nothing else changes by more than 0.05. One ranking changes: on Brown & MacAdam under the grey-world rule, CAM16-UCS (1.74) falls behind CIEDE2000 (1.52) and OKLab (1.63). Its weakness with dark-surround data depends on how the white is set.
+- **For E02-4:**
+  - The models will be compared with CAM16-UCS as the strongest baseline.
+  - The floor ÷ √2 estimate is reported next to the observer-pair floors, so that the fraction of the gap a model closes (criterion C1) has a sensible endpoint.
