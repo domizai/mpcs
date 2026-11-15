@@ -136,3 +136,23 @@ Both experiments are small:
 - Each E01 fit takes seconds to minutes on a laptop CPU; the networks with 5 seeds take a few minutes per observer.
 - E02 is smaller still.
 - The work lies in the data pipeline (Milestone 2) and in a careful observation model.
+
+## E02 amendment (15 November 2026, before any E02 fit)
+
+Agreed after E01 and the exploratory follow-up E01b, before any E02 model was fitted. Only the data inventory (counts, luminance ranges) had been looked at.
+
+1. **Choosing μ.** μ is chosen by 5-fold cross-validation over individual ellipsoids, assigned to folds at random, within the training data. E01b showed that folds blocked by region measure extrapolation and over-smooth. Leaving a region out stays as a reported test of extrapolation. It no longer chooses μ.
+2. **Luminance level.** G must model how discrimination changes with luminance level. Only Brown & MacAdam vary luminance (1.1–37 cd/m², two observers, dark surround); Wyszecki & Fielder are all at 12 cd/m², MacAdam at 48 cd/m². The main models therefore use
+
+   S(x, y, log Y) = S_xy(x, y) + (log₁₀ Y − log₁₀ Y₀) · S₁,
+
+   where S_xy is the flexible part (A0, A1, A2, B in (x, y)), S₁ is a constant symmetric 3×3 matrix (6 parameters), and Y₀ = 12 cd/m². Variants, chosen between by the same cross-validation:
+   - **xy-only:** S₁ = 0.
+   - **full 3D:** the protocol's models with S depending on all three coordinates.
+
+   When Brown & MacAdam is held out in leave-one-study-out, S₁ cannot be learned and is fixed at 0. That fold is reported separately.
+3. **Defaults.**
+   - Brown 1957: the weighted variant.
+   - Its 10° field is a caveat of the final test. Since its scale is free, only shape is compared across field sizes.
+   - Baselines: illuminant C as the white. The adaptation luminance is the surround luminance where known; for the dark-surround data it is the stimulus luminance.
+4. **Luminance-axis measure.** The protocol's "angle between the luminance axis of G and the Y direction" depends on how the axes are scaled. It is replaced by an angle that doesn't: θ = arccos(1/√(Σ₃₃ G₃₃)), with Σ = G⁻¹. In threshold units, θ is the angle between a pure luminance step and the direction perpendicular to the plane of constant luminance. θ = 0 means a luminance step changes nothing else perceptually.
