@@ -168,3 +168,9 @@ Agreed after the recovery check of E02 step 2 (E02-results.md), which used only 
      - A separate σ per study is degenerate for flexible fields: a study without shared centres (MacAdam 1942) can be fitted exactly, and its σ goes to 0.
    - **Still reported, as a check:** the equivalent number of matches 2/σ² next to Wyszecki & Fielder's n − 1.
 6. **μ grid.** For A2 and B the grid extends up to at least μ = 1, log-spaced. In the recovery check, the best of the values tried was the largest (0.1).
+
+## E02 amendment 3 (15 November 2026, after E02-4, before any use of Brown 1957)
+
+7. **Order of the final test.** The final test on Brown 1957 is deferred until experiment E03 is complete. E03 is a learnt correction on top of CAM16-UCS ([E03-cam16-correction.md](E03-cam16-correction.md)). The test is then run once, jointly, for CAM16-UCS, A2 with luminance term, and the E03 correction.
+   - **Why:** Brown 1957 is the only untouched test set. If it were used first, the design of E03 could be influenced by its results.
+   - **C2 is unchanged.** Curvature and the check of the luminance term follow the final test.
