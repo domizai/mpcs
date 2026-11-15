@@ -102,3 +102,5 @@ The fitted G is compared with the true one at the training centres.
 - **S₁ is learnt from Brown & MacAdam alone.** Its entries come out within about ±0.2 of the truth: a radius factor of 0.76 per decade is recovered as somewhere between 0.69 and 0.84.
 - **Full 3D overfits the luminance direction.** Its 90th percentile is about twice that of the luminance-term variant, because only one study varies luminance.
 - **For A2 and B,** μ = 0.1 was the best of the three values tried. The μ grid for E02-4 should extend further up.
+
+**Decision:** one shared σ for all studies, lognormal likelihood (protocol, E02 amendment 2).

@@ -156,3 +156,15 @@ Agreed after E01 and the exploratory follow-up E01b, before any E02 model was fi
    - Its 10° field is a caveat of the final test. Since its scale is free, only shape is compared across field sizes.
    - Baselines: illuminant C as the white. The adaptation luminance is the surround luminance where known; for the dark-surround data it is the stimulus luminance.
 4. **Luminance-axis measure.** The protocol's "angle between the luminance axis of G and the Y direction" depends on how the axes are scaled. It is replaced by an angle that doesn't: θ = arccos(1/√(Σ₃₃ G₃₃)), with Σ = G⁻¹. In threshold units, θ is the angle between a pure luminance step and the direction perpendicular to the plane of constant luminance. θ = 0 means a luminance step changes nothing else perceptually.
+
+## E02 amendment 2 (15 November 2026, before any fit to real E02 matrices)
+
+Agreed after the recovery check of E02 step 2 (E02-results.md), which used only simulated matrices on the real design.
+
+5. **Noise model.** All studies use the lognormal likelihood: log(Q_data^−½ Q_pred Q_data^−½) is Gaussian with one σ shared by all studies. The loss is therefore the squared affine-invariant distance with equal weight for every ellipsoid entry, as in the protocol's "Loss" line.
+   - **Replaces:** the Wishart likelihood for Wyszecki & Fielder.
+   - **Why:**
+     - Their observers disagree more than sampling noise from about 30 matches would allow, so a Wishart with ν = n − 1 gives that study too much weight. In simulation this raised the recovery error by a third.
+     - A separate σ per study is degenerate for flexible fields: a study without shared centres (MacAdam 1942) can be fitted exactly, and its σ goes to 0.
+   - **Still reported, as a check:** the equivalent number of matches 2/σ² next to Wyszecki & Fielder's n − 1.
+6. **μ grid.** For A2 and B the grid extends up to at least μ = 1, log-spaced. In the recovery check, the best of the values tried was the largest (0.1).
