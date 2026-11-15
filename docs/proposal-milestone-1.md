@@ -160,6 +160,7 @@ Protocol: experiments document.
 | 14 Nov 2026 | Hong's trial data will be downloaded in Milestone 2 and used for research only, since no data licence is declared. |
 | 14 Nov 2026 | Purpose: the space is the basis for a perceptually uniform hue/chroma/lightness colour picker. |
 | 14 Nov 2026 | Licensing (code licence, copyright holder, data terms, legal review) is deferred until publication. Until then, research use only. The licence analysis in the register (section 6) remains the starting point. |
+| 15 Nov 2026 | No experiment of our own: there are no resources for it. MPCS relies on existing open data only. |
 | 14 Nov 2026 | Name: **MPCS (Modulated Perceptual Color Space)**, package `mpcs`. On npm `mpcs` is free. On PyPI it is taken by an unrelated package, so at publication the distribution needs a different name (e.g. `mpcs-color`, free as of 14 Nov 2026), while the import name stays `mpcs`. |
 
 ## Gates
