@@ -89,3 +89,11 @@ Run once, after E03 is complete, with three models fitted on all training data:
 - Caveat: Brown 1957 used a 10° field, while the models use CIE 1931 2° coordinates (amendment 1).
 
 **After the final test:** the curvature of the leading model, and a closer look at the luminance term (E02-4 left this open).
+
+## Amendment 1 (15 November 2026, after the E03 results, before any use of Brown 1957)
+
+- **A fourth model in the joint final test, labelled post hoc:** the constant correction K0 with luminance term, fitted on all training data (`research/results/e03/main/models/K0_lum.pt`).
+  - It was added after the leave-one-study-out results showed that the simplest corrections transfer best (E03-results.md, "Post hoc").
+  - Its Brown 1957 result is reported as exploratory and does not count as a confirmatory test.
+- **The pre-specified models and criteria are unchanged:** CAM16-UCS, A2 with luminance term, K3 xy-only; C2 per model.
+- **Stated before the test:** Brown 1957 is close to the 1940s training studies (its author is observer WRJB of Brown & MacAdam 1949). A learnt model beating CAM16-UCS on Brown 1957 may reflect that closeness rather than better transfer in general.

@@ -281,3 +281,7 @@ All configurations are in `summary.txt`.
   - This is steeper than the raw trends of step 1 (WRJB 0.76, DLM 0.99, Weber for luminance). S₁ is conditional on the chromatic field, and the Brown & MacAdam centres at different luminances also lie at different chromaticities, so the two are partly confounded.
   - To be examined in step 5 before it is relied on.
 - **Fit to the training data:** A2 reaches σ = 0.34, about the size of observer disagreement (0.32–0.37). A more flexible model could only fit the noise.
+
+## Step 5: final test
+
+By amendment 3, the final test on Brown 1957 was run jointly with E03. Results and the conclusion of E02 and E03: [E03-results.md](E03-results.md), "Joint final test on Brown 1957".

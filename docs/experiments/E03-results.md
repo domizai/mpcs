@@ -77,3 +77,44 @@ Pooled, none improves on CAM16-UCS. The per-study pattern is consistent, though:
 - **As fixed in the protocol,** the test compares CAM16-UCS, A2 with luminance term, and the E03 choice K3 xy-only (μ = 0.1).
 - **To be stated before the test:** Brown 1957 is close to the 1940s studies. Its author, W. R. J. Brown, is observer WRJB and co-author of Brown & MacAdam 1949. By the pattern above, A2 and K3 may well do better on Brown 1957 than CAM16-UCS. That would reflect the shared tradition at least as much as perceptual geometry in general, so a win for a learnt model on Brown 1957 does not by itself show that it transfers better than CAM16-UCS.
 - **Open decision:** whether to add the constant correction K0 with luminance term to the final test, labelled post hoc. It was chosen after the leave-one-study-out results, but before Brown 1957 was used.
+
+## Joint final test on Brown 1957 (15 November 2026)
+
+Run once, after the models were reloaded and checked to reproduce their saved results on the training data exactly. Script: `research/experiments/e03/final_test.py`; output in `research/results/final_test/` (the script refuses a second run). 22 ellipsoids, weighted mean of 12 observers, 10° field; one free scale per model.
+
+| Model | AID | Orientation | \|log axis ratio\| | \|log size\| | \|Δθ\| | C2 |
+|---|---|---|---|---|---|---|
+| CAM16-UCS | **1.27** | **16.5°** | 0.18 | **0.13** | 5.2° | not met |
+| A2 with luminance term (E02-4) | 1.39 | 20.1° | 0.20 | 0.14 | **3.7°** | not met |
+| K3 xy-only (E03 choice) | 1.46 | 21.7° | 0.17 | 0.16 | 4.1° | not met |
+| K0 with luminance term (post hoc) | 1.47 | 17.5° | **0.13** | 0.14 | 4.9° | not met, exploratory |
+| C2 limit (W&F observer spread) | | 7.8° | | 0.11 | | |
+
+Medians. Orientation is taken over all 22 ellipsoids; every cross-section has an axis ratio above 1.15.
+
+Paired differences in median AID (positive = first model better), SE by bootstrap over the 22 centres:
+
+| Comparison | Difference |
+|---|---|
+| A2 vs CAM16-UCS | −0.12 ± 0.12 (−1.0 SE) |
+| K3 vs CAM16-UCS | −0.19 ± 0.11 (−1.7 SE) |
+| K3 vs A2 | −0.06 ± 0.09 (−0.8 SE) |
+| K0 vs CAM16-UCS (post hoc) | −0.20 ± 0.10 (−2.1 SE) |
+
+**Reading**
+- **C2 is met by no model.** Orientation errors (16–22°) are about twice the spread between Wyszecki & Fielder's observers, and size errors are a little above it.
+  - The test set differs from the training data in field size: 10°, while every model works in CIE 1931 2° coordinates (amendment 1).
+  - C2 compares a mean of 12 observers with the spread between single observers.
+  - Both make C2 strict for this test set. C2 was fixed in advance and is reported as not met.
+- **CAM16-UCS predicts Brown 1957 best.** Every learnt model is worse, though not significantly so for the pre-specified ones (1.0 and 1.7 SE). The post hoc constant correction is worse by 2.1 SE.
+- **The concern stated before the test did not materialise.** The learnt models did not benefit from Brown 1957's closeness to the 1940s studies. Brown 1957 averages 12 observers, so it is closer to a standard observer than any single observer in the training data. CAM16-UCS, built from many data sets, matches such an average better.
+- **The luminance tilt θ is predicted well by all models** (errors 4–5°, below the 9–10° spread between observers), with A2 the closest.
+
+## Conclusion of E02 and E03
+
+1. **Method.** Learning a smooth metric field from these ellipsoids works technically: the parameters are recovered, the likelihood is sound, and the models beat a constant metric on held-out studies (C1, 3.1 SE).
+2. **What the data support.** Neither a field learnt from scratch (A2) nor a correction on top of CAM16-UCS (K0–K3) predicts a new study or Brown 1957 better than CAM16-UCS. What the matching data add beyond CAM16-UCS is specific to studies, observers or instruments; it improves predictions within the same observers but does not transfer.
+3. **For MPCS.** At the level of colour-matching ellipsoids, CAM16-UCS is the best available base for G. Two things could improve on it:
+   - data that represent many observers under one protocol, such as Hong et al. 2026 (E01) or averages like Brown 1957
+   - other kinds of evidence, such as the deferred suprathreshold and shape sets, not more flexible models of these four studies
+4. **Curvature.** A metric derived from a Euclidean colour space under fixed viewing conditions, such as CAM16-UCS, is flat by construction: its Riemann curvature is zero. The curvature analysis planned for the leading model therefore needs a decision about which metric it should describe. That decision belongs to the next step.
