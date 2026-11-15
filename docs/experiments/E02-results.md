@@ -46,3 +46,59 @@ The protocol says the best model must beat A0 in leave-one-study-out validation 
 
 - **C1:** in leave-one-study-out, the best model's median affine-invariant distance is lower than A0's by more than 2 standard errors (bootstrap over centres).
 - **Also reported:** what fraction of the gap between A0 and the noise floor the model closes.
+
+## Step 2: model code and recovery check (15 November 2026)
+
+No real matrix has been fitted. Code: `research/src/mpcs_research/metric/ellipsoids.py`; the field models in `fields.py` now also produce 3×3 matrices from two or three input coordinates, with unchanged E01 behaviour (all E01 tests pass). Tests: `research/tests/test_ellipsoids.py` (112 tests in total pass). Script: `research/experiments/e02/recovery.py`; output in `research/results/e02/recovery.txt`.
+
+### What the code does
+
+- **Field:** S(u) = S_xy(z) + (log₁₀ Y − log₁₀ 12)·S₁, G = exp(S), with the three variants of the amendment (xy-only, with luminance term, full 3D) and the families A0, A1, A2 (thin-plate spline over the measurement centres) and B.
+- **Prediction:** exp(s_g)·G(u) per ellipsoid, restricted to the plane of constant luminance for MacAdam's 2D ellipses. One log scale s_g per observer; the scales are centred, since the overall size of G and the observer scales can't be told apart.
+- **Likelihoods,** both functions of M = Q_data^−½ Q_pred Q_data^−½:
+  - *lognormal:* log M is Gaussian with scale σ, so the loss is the squared affine-invariant distance divided by 2σ².
+  - *Wishart:* the measured covariance is a Wishart sample with ν degrees of freedom, ν = n − 1 (n matches known) or ν free. For large ν it tends to the lognormal model with σ² = 2/ν.
+
+  The Wishart form is checked against the textbook density in the tests.
+- **Smoothness penalty:** on the field only, at grid points inside the convex hull of the measured chromaticities (in 3D at five luminance levels). S₁ is not penalised. S₁ can be frozen at 0 for the fold in which Brown & MacAdam is held out.
+- **Evaluation:** the E02 shape measures per ellipsoid, with each observer's scale fitted in closed form on the ellipsoids being evaluated, so that held-out observers and studies get their free scale.
+
+### Recovery check
+
+The 184 training ellipsoids keep their centres, dimensions, observers and match counts. Their matrices are replaced by draws from a known field:
+- A1-2 with luminance term
+- S₁ taken from the Brown & MacAdam trend (chromatic radius ×0.76 per decade)
+- noise of σ = 0.32 per entry, about the observed noise floor
+
+The fitted G is compared with the true one at the training centres.
+
+**Part 1: model families, one simulated data set.** Median and 90th percentile of the affine-invariant distance to the truth.
+
+| Model | Per-study σ, W&F Wishart (protocol) | One shared σ |
+|---|---|---|
+| A0 | 0.30 / 0.78 | 0.30 / 0.79 |
+| A1-1 | 0.15 / 0.39 | 0.16 / 0.31 |
+| A1-2 (the true family) | 0.13 / 0.29 | 0.11 / 0.26 |
+| A1-2 xy-only | 0.16 / 0.48 | 0.18 / 0.50 |
+| A1-2 full 3D | 0.13 / 0.56 | 0.14 / 0.51 |
+| A2, μ = 0.001 | 0.44 / 0.72, σ_MacAdam → 0.02 | 0.35 / 0.67 |
+| A2, μ = 0.1 | 0.23 / 0.40 | 0.22 / 0.43 |
+| B, μ = 0.001 | 0.58 / 0.93, σ_MacAdam → 0.00 | 0.33 / 0.62 |
+| B, μ = 0.1 | 0.20 / 0.36 | 0.20 / 0.38 |
+
+**Part 2: likelihood for Wyszecki & Fielder,** A1-2, five simulated data sets. "Overdispersed" adds observer-specific shape noise to their matrices (σ 0.35). That is what the E02-1 floors suggest: their observers disagree with σ ≈ 0.37 per entry, while sampling noise from about 30 matches accounts for only √(2/29) ≈ 0.26.
+
+| Noise setting | Matched: median AID | Overdispersed: median AID |
+|---|---|---|
+| Per-study σ, W&F Wishart ν = n − 1 (protocol) | 0.124 ± 0.003 | 0.204 ± 0.018 |
+| Per-study σ, W&F Wishart ν free | 0.124 ± 0.003 | 0.190 ± 0.009 |
+| Per-study σ, W&F lognormal | 0.132 ± 0.006 | 0.150 ± 0.005 |
+| One shared σ for all studies | 0.133 ± 0.007 | 0.152 ± 0.005 |
+
+**Reading:**
+- **The code recovers a known field.** The true family reaches a median error of 0.11–0.13 with one data set. Fits from the true parameters and from the default start reach the same optimum, and the error halves with four times the data, so what remains is estimation noise.
+- **A free σ per study breaks flexible models.** A2 and B with small μ fit MacAdam's 25 ellipses exactly, because no other study has data at those centres; σ_MacAdam goes to 0 and the likelihood to −∞. A shared σ removes this.
+- **The protocol's Wishart likelihood for Wyszecki & Fielder is fragile.** It is marginally better only if their matrices are pure sampling noise (0.124 vs 0.133, about 1 SE). With the observer scatter the floors show, it gives this study too much weight and the error rises by a third (0.204 vs 0.152). Freeing ν helps only partly. Caveat: the simulated extra scatter has the lognormal form, which favours the lognormal likelihood.
+- **S₁ is learnt from Brown & MacAdam alone.** Its entries come out within about ±0.2 of the truth: a radius factor of 0.76 per decade is recovered as somewhere between 0.69 and 0.84.
+- **Full 3D overfits the luminance direction.** Its 90th percentile is about twice that of the luminance-term variant, because only one study varies luminance.
+- **For A2 and B,** μ = 0.1 was the best of the three values tried. The μ grid for E02-4 should extend further up.
