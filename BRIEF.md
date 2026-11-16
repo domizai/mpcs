@@ -1,5 +1,7 @@
 # Project Brief: A New Perceptually Optimized Color Space
 
+> **Version 1, replaced.** The current brief is [BRIEF-v2.md](BRIEF-v2.md), approved 16 November 2026. This version is kept for the record.
+
 ## 1. Vision and objective
 
 Develop a new, device-independent, data-driven perceptual color space based on human color perception.

@@ -1,0 +1,189 @@
+# Project Brief v2: MPCS, a perceptual picker space with adjustable priorities
+
+Approved 16 November 2026. Replaces [BRIEF.md](BRIEF.md) (version 1, kept for the record). Version 1 and the work it led to (Milestones 1–3, experiments E01–E04) are the basis for the changes; section 11 says what carries over.
+
+## 1. Objective
+
+Build an HSL-like colour space for colour pickers, MPCS, with coordinates hue H, saturation S and lightness L, in which the sliders behave the way people perceive colour. Three weights (hue, chroma, lightness) let the user choose which perceptual qualities are kept even and what is given up for them.
+
+**The problem it solves.** In HSL-like perceptual spaces (HSLuv, Okhsl, HCT and others), full saturation is the edge of the sRGB gamut. Because sRGB reaches very different colourfulness at different hues, the hue circle at full saturation is uneven. Measured in CAM16 colourfulness M:
+- At CAM16 lightness 40, the weakest hue (green-cyan, M ≈ 35) reaches 40 % of the strongest (red, M ≈ 87).
+- At lightness 90 it is 15 % (red, blue and magenta M ≈ 10, yellow-green M ≈ 68).
+
+These spaces trade evenness for reaching every sRGB colour. MPCS trades the other way, by an amount the user sets.
+
+**Further perceptual effects MPCS should correct:**
+- **Abney effect:** hue shifts as saturation changes.
+- **Bezold–Brücke effect:** hue shifts as lightness changes. On a display picker this means hue constancy along the lightness slider.
+- **Helmholtz–Kohlrausch effect:** saturated colours look lighter than greys of the same luminance.
+
+## 2. Parameters
+
+MPCS has six parameters: three coordinates and three weights.
+
+- **Coordinates:** H in [0, 1) (periodic), S in [0, 1], L in [0, 1]. Every point of this box maps to a colour inside the target gamut.
+- **Weights:** inputs in [0, 1], normalised plainly, w = input / Σ input. The weights are barycentric coordinates on a triangle with the corners "hue priority", "chroma priority" and "lightness priority"; the centre is the balanced setting. If all inputs are 0, the weights are (⅓, ⅓, ⅓).
+- **Reach depends on the weights.** At full lightness weight, every colour of the target gamut is reachable: every hue reaches its gamut edge at every lightness. As the hue and chroma weights rise, the most colourful colours of the strongest hues are given up first. Converting a colour that the current weights can't reach gives S > 1, which the API reports.
+
+## 3. Architecture: two layers
+
+1. **Perceptual layer, device-independent.** Corrected appearance coordinates for any colour, in a fixed reference viewing condition. It contains no gamut.
+2. **Picker layer, per target gamut.** The (H, S, L) box, mapped into the gamut of an output space, sRGB first and Display P3 later. The weights act here.
+   - H and L have the same perceptual meaning in every gamut.
+   - S is relative to the chosen gamut, so the same S is not the same colour in sRGB and in P3.
+
+This keeps version 1's separation of perceptual representation and output gamut, and adds the picker as a gamut-aware view on top. It replaces version 1's rule that the space must not depend on any RGB gamut: the perceptual layer doesn't, the picker layer has to.
+
+## 4. Perceptual layer
+
+**Base: CAM16.** E02–E04 showed CAM16-UCS to be the strongest available basis: best on held-out studies and on Brown 1957, and close to CIEDE2000 on COMBVD. Building on an existing appearance model is therefore allowed, which replaces version 1's rule against deriving the space from an existing one.
+- **Default:** the revised CAM16 of Hellwig & Fairchild (2022), because the Helmholtz–Kohlrausch extension builds on it.
+- **To check first:** that it keeps the advantages E02–E04 found for the original CAM16-UCS.
+
+**Reference viewing condition** (decision of 14 November 2026): D65, CIE 1931 2°, white 100 cd/m², adapting luminance 20 cd/m², average surround. It is configurable later.
+
+**Perceptual correlates, with corrections fitted to human data:**
+
+| Correlate | Definition | Correction | Data (pool) |
+|---|---|---|---|
+| Perceived hue θ | CAM16 hue | Lines of constant perceived hue across colourfulness and lightness (Abney, Bezold–Brücke) | Hung & Berns 1995; Ebner & Fairchild 1998; unique hues Xiao et al. 2011 |
+| Colourfulness c | CAM16 colourfulness M | None planned; checked | LUTCHI; Munsell chroma; OSA-UCS |
+| Lightness ℓ | CAM16 lightness including Helmholtz–Kohlrausch, J_HK (Hellwig, Stolitzka & Fairchild 2022) | Model as published; validated, refitted only if the data require it | Fairchild & Pirrotta 1991; Sanders & Wyszecki 1964; Wyszecki 1967; Zhang 2023; Munsell value |
+
+**Not modelled:** effects of absolute luminance (Hunt and Stevens effects) and of changing viewing conditions. The picker works at one viewing condition.
+
+**Corrections describe perception, not preference, and are always on.** None of them costs reach in sRGB:
+- **The hue corrections** only bend the lines of constant hue inside the gamut.
+- **The Helmholtz–Kohlrausch lightness** is a shear of lightness that depends on colourfulness. It is invertible for each hue, and no sRGB colour comes out lighter than white. In Hellwig & Fairchild's model at the reference viewing condition, white has J_HK = 101.4 and the maximum in sRGB is 101.7, a near-white colour. Saturated yellow comes out at 97.7, cyan at 96.2 (computed 16 November 2026).
+
+The weights act only on what does cost reach (section 5).
+
+## 5. Picker layer and the weights
+
+**The map, for given weights and gamut,** invertible by construction:
+- ℓ = f_L(L): monotone.
+- θ = f_H(H; S, L): a monotone circle map, corrected so that constant H means constant perceived hue.
+- c = S · c₁(θ, ℓ): c₁ is the colourfulness at S = 1.
+
+**Why trade-offs exist.** Without a gamut, all three objectives could be met at once: use the corrected correlates directly. The conflicts come only from fitting a box onto the irregular gamut. Version 1 anticipated this ("do not assume a strict trilemma"). Two requirements cost reach:
+- equal colourfulness across hue
+- the same S meaning the same colourfulness at every lightness
+
+Without a counterweight, both are met perfectly by a space of greys. So the surface c₁ is defined as **the most colourful surface the requirements allow,** in two steps.
+
+1. **Evenness across hue,** at each lightness, as a lower envelope over hue:
+
+       log c_θ(θ, ℓ) = min over θ′ of [ log c_max(θ′, ℓ) + k_θ · d(θ, θ′) ]
+
+   - c_max(θ, ℓ) is the gamut's reach in colourfulness, precomputed as a table.
+   - k_θ is the largest allowed rate of change of log colourfulness around the circle.
+   - k_θ = 0 gives an evenly colourful circle (HPLuv-like). No bound gives each hue its gamut edge (HSLuv-like).
+   - The envelope is the exact maximum under that bound. It is computed directly, without optimisation, in milliseconds, so it can be recomputed for any weights at run time, also in JavaScript. A smooth version (soft minimum) avoids kinks.
+
+2. **Consistency across lightness,** as a plateau:
+
+       c₁(θ, ℓ) = min( c_θ(θ, ℓ), P )
+
+   - Wherever the gamut reaches the level P, S = 1 means exactly colourfulness P. Near black and white, where the gamut narrows, S = 1 falls back to what is reachable.
+   - A strict version (the same colourfulness at every lightness) is impossible, because the gamut narrows to a point at black and white; it would collapse to grey. This replaces an envelope across lightness in an earlier draft, which collapsed for that reason.
+
+**Two controls, from the weights:**
+
+| Control | Strength | At strength 1 | At 0 |
+|---|---|---|---|
+| Colourfulness even across hue (k_θ) | s_θ = w_H + w_C = 1 − w_L | every hue equally colourful at the same S and L | each hue reaches its gamut edge |
+| Consistency across lightness (P) | s_ℓ = w_C | S = 1 is one colourfulness level over the widest lightness range | no plateau |
+
+**What the corners mean:**
+- **Lightness corner, (0, 0, 1):** full reach. L is perceived lightness and every hue keeps its whole range at every lightness: HSLuv's idea, with corrected hue and Helmholtz–Kohlrausch lightness.
+- **Hue corner, (1, 0, 0):** an evenly colourful hue circle at every lightness. S is relative to that lightness's even level.
+- **Chroma corner, (0, 1, 0):** an even circle, and S means the same colourfulness across lightness as far as the gamut allows.
+
+**Mapping to parameters:**
+- k_θ = K (1 − s_θ) / s_θ.
+- P falls from no plateau at s_ℓ = 0 to its lowest level at s_ℓ = 1. That level is to be defined in the prototype, for example the largest colourfulness that the even circle reaches over the middle half of the lightness range.
+- K and the plateau rule are set by eye with hue strips at the corners and centre of the triangle.
+
+**This mapping is a proposal to test,** not a result. Section 14.11 of version 1 applies: evaluate corners, edges and centre against all objectives, and check whether the controls behave as intended.
+
+**Open questions for the prototype:**
+- **Hue spacing:** equal steps in CAM16 hue angle, in hue quadrature (unique hues equally spaced), or in perceived difference along the ring at S = 1. It costs no reach, so it could also be what the hue weight adds beyond the even circle.
+- **The lightness weight:** in this scheme it acts only by making room, through the other two. Whether it should also have a positive effect of its own is open.
+- **The S axis:** colourfulness M, chroma C or saturation s as its quantity. Saturation would keep the L slider purer near black.
+
+## 6. Data
+
+No new experiments (decision of 15 November 2026). Existing open data from the pool are used to fit the corrections (section 4) and to validate. The licence policy of the register applies: the library ships code and fitted parameters, never measurement data.
+
+## 7. Evaluation
+
+For corners, edge midpoints and centre of the weight triangle:
+
+1. **Slider purity and evenness,** measured in the corrected correlates:
+   - change of the other attributes along each slider
+   - unevenness of steps along each slider
+   - consistency of S across hue and lightness
+2. **Perceptual corrections against held-out data:**
+   - hue constancy (constant-hue sets not used for fitting)
+   - Helmholtz–Kohlrausch matches
+   - equal steps (Munsell, OSA-UCS)
+3. **Local uniformity:** small slider steps measured in CAM16-UCS, with the E02–E04 bench (ellipsoids, COMBVD) as a check.
+4. **Reach:** the fraction of the sRGB gamut (by volume in CAM16-UCS) reachable at the given weights.
+5. **Mathematical quality:** round trip, continuity, smoothness of c₁, behaviour at the neutral axis, black and white.
+6. **Visual check:** hue strips at fixed S and L, as in the comparison with HSL, HSLuv, Okhsl, HCT and HSL\*.
+7. **Comparisons:** HSL, HSLuv, HPLuv, Okhsl, HCT and HSL\*.
+
+No claim of perceptual superiority without supporting results.
+
+## 8. Software
+
+- **Research code:** Python with uv, as now.
+- **Production:** a small library for JavaScript and Python. The perceptual layer and the gamut table are precomputed per target gamut; the picker layer is computed at run time.
+- **API sketch:**
+
+      toRGB(H, S, L, weights, gamut = "srgb")
+      fromRGB(rgb, weights, gamut = "srgb")   # S > 1 marks colours these weights can't reach
+
+## 9. Milestones
+
+Done:
+- **M1:** research and architecture.
+- **M2:** data pipeline.
+- **M3:** metric prototype (E01–E03).
+- **Suprathreshold gate:** E04.
+
+New:
+
+| Milestone | Content | Deliverable |
+|---|---|---|
+| M4 | Perceptual layer: base model (check Hellwig & Fairchild 2022 against E02–E04), hue correction, H–K lightness, inverse | Corrected correlates with validation |
+| M5 | Picker layer: gamut table, c₁ envelope, weight controls, calibration of K, evaluation across the weight triangle | Python prototype with hue strips and measures |
+| M6 | Output: sRGB, then Display P3; handling of S > 1 | End-to-end conversions |
+| M7 | Production library: JavaScript and Python, tests, performance, documentation | Usable library |
+
+## 10. Working rules
+
+Carried over from version 1:
+- reproducible experiments
+- explicit assumptions
+- provenance of data
+- no combining incompatible measurements without justification
+- interpretable models before complex ones
+- small steps with review before large implementation decisions
+
+Changed:
+- **Building on an existing appearance model (CAM16) is allowed.** What MPCS adds must be supported by human data and evaluation.
+
+## 11. What carries over from version 1
+
+- **Data pipeline and register:** loaders, provenance, licence analysis.
+- **Evaluation bench:**
+  - ellipsoid measures, noise floors, leave-one-study-out
+  - COMBVD STRESS with F-test, OSA-UCS and Munsell equal steps
+  - path lengths and geodesics
+- **Findings that shape version 2:**
+  1. CAM16-UCS is the best available basis (E02–E04).
+  2. A metric learnt from the open threshold data does not transfer better than CAM16-UCS (E03).
+  3. No compression of distance is needed at COMBVD's scale (E04).
+  4. Threshold data give the wrong lightness scale for equal steps (E04), so lightness is defined by appearance, not by thresholds.
+- **The learnt metric G:** no longer the foundation, but kept as a check of local uniformity.

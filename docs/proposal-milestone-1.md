@@ -160,6 +160,8 @@ Protocol: experiments document.
 | 14 Nov 2026 | Hong's trial data will be downloaded in Milestone 2 and used for research only, since no data licence is declared. |
 | 14 Nov 2026 | Purpose: the space is the basis for a perceptually uniform hue/chroma/lightness colour picker. |
 | 14 Nov 2026 | Licensing (code licence, copyright holder, data terms, legal review) is deferred until publication. Until then, research use only. The licence analysis in the register (section 6) remains the starting point. |
+| 16 Nov 2026 | Brief v2 approved ([BRIEF-v2.md](../BRIEF-v2.md)): MPCS becomes a perceptual picker space on CAM16 (Hellwig & Fairchild 2022) with hue and Helmholtz–Kohlrausch corrections always on. The weights control colourfulness evenness across hue (1 − w_L) and consistency across lightness (w_C); the lightness corner gives full sRGB reach. Building on an existing appearance model is allowed. New milestones M4–M7. |
+| 16 Nov 2026 | Weights: inputs in [0, 1], plain normalisation w / Σw (barycentric), replacing minimum-shift normalisation. Depending on the weights, not every sRGB colour is reachable; that is accepted. |
 | 15 Nov 2026 | No experiment of our own: there are no resources for it. MPCS relies on existing open data only. |
 | 14 Nov 2026 | Name: **MPCS (Modulated Perceptual Color Space)**, package `mpcs`. On npm `mpcs` is free. On PyPI it is taken by an unrelated package, so at publication the distribution needs a different name (e.g. `mpcs-color`, free as of 14 Nov 2026), while the import name stays `mpcs`. |
 
