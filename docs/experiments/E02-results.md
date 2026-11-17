@@ -1,5 +1,7 @@
 # E02 results: colour-matching data, 3D
 
+> **Correction, 17 November 2026.** Every CAM16-UCS result in this document was computed with a scale error (stimuli evaluated 100 times too bright) and is superseded by the section "Corrected results (17 November 2026)" at the end; see also [M4-1](M4-1-base-check.md). Results of the learnt models that don't use CAM16 (A0, A2) are not affected.
+
 Protocol: [E01-E02-metric-prototype.md](E01-E02-metric-prototype.md), including the E02 amendment of 15 November 2026. Results: `research/results/e02/`.
 
 ## Step 1: data and noise floors (15 November 2026)
@@ -285,3 +287,37 @@ All configurations are in `summary.txt`.
 ## Step 5: final test
 
 By amendment 3, the final test on Brown 1957 was run jointly with E03. Results and the conclusion of E02 and E03: [E03-results.md](E03-results.md), "Joint final test on Brown 1957".
+
+## Corrected results (17 November 2026)
+
+Rerun after fixing the CAM16-UCS scale error (see [M4-1](M4-1-base-check.md)). The sections on CAM16-UCS above are superseded by this one. All other numbers are unchanged. The earlier output is kept in `research/results/e02/cam16_scale_error/`.
+
+### Step 3, corrected: CAM16-UCS against the ellipsoids
+
+| White rule | Study | AID | Orientation | \|log axis ratio\| | \|log size\| | \|Δθ\| |
+|---|---|---|---|---|---|---|
+| surround-white (main) | MacAdam | 1.11 | 10.8° | 0.40 | 0.14 | |
+| | Brown & MacAdam | 1.26 | 8.6° | 0.25 | 0.13 | 6.7° |
+| | Wyszecki & Fielder | 1.45 | 9.6° | 0.28 | 0.11 | 9.4° |
+| grey-world | MacAdam | 1.03 | 9.1° | 0.34 | 0.12 | |
+| | Brown & MacAdam | 1.21 | 8.9° | 0.23 | 0.13 | 6.8° |
+| | Wyszecki & Fielder | 1.36 | 10.9° | 0.29 | 0.12 | 9.7° |
+
+Luminance angle θ of corrected CAM16-UCS (median): 11.0° (Brown & MacAdam) and 9.5° (Wyszecki & Fielder), against 15.7° and 20.8° in the data.
+
+**Changed readings:**
+- **CAM16-UCS is the strongest baseline on MacAdam and Brown & MacAdam.** On Wyszecki & Fielder, CIEDE2000 is slightly better (1.41 against 1.45).
+- **Its orientation errors are 9–11°,** close to the spread between observers (7.8–11.5°).
+- **Its ellipsoids are still too upright against luminance,** but less than reported before.
+- **The white rule matters more than reported:** grey-world improves CAM16-UCS on all three studies, by 0.05–0.09.
+
+### Step 4, corrected: CAM16-UCS in leave-one-study-out
+
+| | B&M | MacAdam | W&F | Pooled |
+|---|---|---|---|---|
+| A2 with luminance term | 1.38 | **0.97** | 1.50 | 1.40 |
+| CAM16-UCS (corrected) | **1.26** | 1.11 | **1.45** | **1.32** |
+
+- **A2 against CAM16-UCS:** −0.079 ± 0.059 (−1.3 SE), not significant, as before. C1 is unaffected.
+- **The split by study has changed.** CAM16-UCS is now better on Brown & MacAdam and slightly better on Wyszecki & Fielder; A2 is better on MacAdam.
+- **Withdrawn:** the earlier reading that "a model trained on the two older studies does not carry over to Wyszecki & Fielder as well as CAM16-UCS does". The corrected difference there is 0.05.

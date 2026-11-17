@@ -36,9 +36,15 @@ This keeps version 1's separation of perceptual representation and output gamut,
 
 ## 4. Perceptual layer
 
-**Base: CAM16.** E02–E04 showed CAM16-UCS to be the strongest available basis: best on held-out studies and on Brown 1957, and close to CIEDE2000 on COMBVD. Building on an existing appearance model is therefore allowed, which replaces version 1's rule against deriving the space from an existing one.
-- **Default:** the revised CAM16 of Hellwig & Fairchild (2022), because the Helmholtz–Kohlrausch extension builds on it.
-- **To check first:** that it keeps the advantages E02–E04 found for the original CAM16-UCS.
+**Base: CAM16.** E02–E04 showed CAM16 to be the best available basis for what a picker needs (corrected results, [report](docs/report-e01-e04.md), section 5):
+- chromatic geometry as good as anything learnt from the open data
+- a lightness scale with even Munsell value steps
+- close to the best formula for larger differences
+- a model of viewing conditions
+
+Its known weakness is the balance between luminance and chromatic sensitivity at threshold, where a model learnt from the matching data does clearly better (Brown 1957). Building on an existing appearance model is allowed, which replaces version 1's rule against deriving the space from an existing one.
+- **Model: the original CAM16** (Li et al. 2017). The revised CAM16 of Hellwig & Fairchild (2022) was checked first and not accepted ([M4-1](docs/experiments/M4-1-base-check.md)).
+- **Open:** the published Helmholtz–Kohlrausch lightness builds on the revised model. How to obtain it on the original model is decided in M4-3.
 
 **Reference viewing condition** (decision of 14 November 2026): D65, CIE 1931 2°, white 100 cd/m², adapting luminance 20 cd/m², average surround. It is configurable later.
 
@@ -156,7 +162,7 @@ New:
 
 | Milestone | Content | Deliverable |
 |---|---|---|
-| M4 | Perceptual layer: base model (check Hellwig & Fairchild 2022 against E02–E04), hue correction, H–K lightness, inverse | Corrected correlates with validation |
+| M4 | Perceptual layer: base model (M4-1 done: original CAM16), hue correction, H–K lightness on the original model, inverse; possibly a correction of the luminance-to-chroma balance at threshold | Corrected correlates with validation |
 | M5 | Picker layer: gamut table, c₁ envelope, weight controls, calibration of K, evaluation across the weight triangle | Python prototype with hue strips and measures |
 | M6 | Output: sRGB, then Display P3; handling of S > 1 | End-to-end conversions |
 | M7 | Production library: JavaScript and Python, tests, performance, documentation | Usable library |
@@ -184,8 +190,15 @@ The evidence behind this brief, and why it builds on CAM16, is summarised in the
   - COMBVD STRESS with F-test, OSA-UCS and Munsell equal steps
   - path lengths and geodesics
 - **Findings that shape version 2:**
-  1. CAM16-UCS is the best available basis (E02–E04).
+  1. CAM16 is the best available basis for chromatic geometry, the lightness scale and larger differences, but not for the luminance-to-chroma balance at threshold (E02–E04, corrected).
   2. A metric learnt from the open threshold data does not transfer better than CAM16-UCS (E03).
   3. No compression of distance is needed at COMBVD's scale (E04).
   4. Threshold data give the wrong lightness scale for equal steps (E04), so lightness is defined by appearance, not by thresholds.
 - **The learnt metric G:** no longer the foundation, but kept as a check of local uniformity.
+
+## 12. Amendments
+
+- **17 November 2026:**
+  - A scale error in the CAM16-UCS code invalidated the CAM16 results of E01–E04. After rerunning, section 4's rationale for CAM16 is reworded: no longer "best on held-out studies and on Brown 1957", but best for chromatic geometry, the lightness scale and larger differences, with a weakness in the luminance-to-chroma balance at threshold.
+  - M4-1 did not accept the revised CAM16, so the base is the original CAM16.
+  - The objective and the weight scheme are unchanged.

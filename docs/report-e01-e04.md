@@ -1,6 +1,6 @@
 # Learning perceptual geometry from open data: results of E01–E04
 
-Report, 17 November 2026. Summarises Milestone 3 (experiments E01–E03), the joint final test on Brown 1957, and the suprathreshold gate (E04). It explains why [brief v2](../BRIEF-v2.md) builds MPCS on CAM16. Details, tables and reproduction commands are in the result documents in [experiments/](experiments/). Every protocol was fixed before its run; deviations and post hoc analyses are marked as such.
+Report, 17 November 2026, revised the same day after a correction (section 7). Summarises Milestone 3 (experiments E01–E03), the joint final test on Brown 1957, the suprathreshold gate (E04), and the base check M4-1. It explains why [brief v2](../BRIEF-v2.md) builds MPCS on CAM16. Details, tables and reproduction commands are in the result documents in [experiments/](experiments/). Every protocol was fixed before its run; deviations and post hoc analyses are marked as such.
 
 ## 1. Question
 
@@ -13,16 +13,28 @@ The experiments tested this in three stages:
 
 ## 2. Summary
 
-1. **Learning G works.** On Hong et al. (2026), dense modern data in one plane, a smooth field with 63 parameters reproduces the authors' threshold ellipses within their own uncertainty. On held-out trials, its gap to the authors' model is a third of CIEDE2000's and a tenth of CIELAB's and OKLab's. (E01, E01b)
-2. **In 3D it beats a constant metric, but not CAM16-UCS.** Fitted to the three open colour-matching studies and tested on a held-out study, the learnt field A2 beats a constant metric by 3.1 standard errors. It closes 12–23 % of the gap to what disagreement between observers allows. CAM16-UCS is still better on held-out studies (1.30 vs 1.40 in median affine-invariant distance, not significant). (E02)
-3. **Corrections learnt on top of CAM16-UCS don't transfer either.** What the data add beyond CAM16-UCS belongs to particular studies, observers or instruments. It helps within the same observers, and hurts on a new study. (E03)
-4. **The final test confirms it.** On Brown 1957, an average of 12 observers, CAM16-UCS predicts best (1.27). The learnt models are behind (1.39–1.47); no model meets the pre-specified orientation and size criterion. (Joint final test)
-5. **At larger differences, CAM16-UCS comes close to the formula fitted to those data.** On COMBVD it reaches a STRESS of 30.6 against CIEDE2000's 29.2, which was fitted to these pairs; A2 reaches 36.7, CIELAB 42.9, OKLab 47.4. No compression of distance is needed at this scale. Threshold data give the wrong lightness scale for equal steps. (E04)
+1. **Learning G works.** On Hong et al. (2026), dense modern data in one plane, a smooth field with 63 parameters reproduces the authors' threshold ellipses within their own uncertainty. On held-out trials, its gap to the authors' model is a third of CIEDE2000's, a fifth of CAM16-UCS's, and a tenth of CIELAB's and OKLab's. (E01, E01b)
+2. **In 3D it beats a constant metric. Against CAM16-UCS the result is mixed.**
+   - **Against a constant metric:** fitted to the three open colour-matching studies and tested on a held-out study, the learnt field A2 is better by 3.1 standard errors. It closes 12–23 % of the gap to what disagreement between observers allows.
+   - **Against CAM16-UCS, held-out studies:** CAM16-UCS is slightly better pooled (1.32 vs 1.40 in median affine-invariant distance, not significant).
+   - **Against CAM16-UCS, Brown 1957** (an average of 12 observers, used as the final test): A2 is clearly better (1.39 vs 1.96, 4.3 SE).
+   - **The difference is the luminance direction.** In the plane of constant luminance, the two are equally good. CAM16-UCS gets the balance between luminance and chromatic thresholds wrong; A2 learnt it from the matching data. (E02, final test)
+3. **Corrections learnt on top of CAM16-UCS don't transfer significantly better.** The chosen correction is level with CAM16-UCS on held-out studies. Simple corrections help on one study and hurt on another. The more flexible the correction, the better within the same observers and the worse on a new study. (E03)
+4. **At larger differences, CAM16-UCS comes close to the formula fitted to those data.**
+   - **COMBVD:** STRESS 31.8 against 29.2 for CIEDE2000, which was fitted to these pairs. A2 reaches 36.7, CIELAB 42.9, OKLab 47.4.
+   - **Equal steps:** CAM16-UCS is second best on OSA-UCS and on Munsell value.
+   - **No compression of distance is needed** at this scale.
+   - **Threshold data give the wrong lightness scale** for equal steps. (E04)
+5. **The revised CAM16 (Hellwig & Fairchild 2022) is not accepted as the base.** With the uniform-space formulas of CAM16-UCS, it is worse than the original on the ellipsoids and on COMBVD. (M4-1)
 
 **Conclusion:**
-- **CAM16-UCS is the best available basis** for a perceptual geometry built on these open data.
-- **Learning from scratch is limited by the data,** not by the method. The open 3D data come from few observers in a few studies, and the differences between those studies are larger than what a model can learn from them.
-- **Brief v2 therefore builds on CAM16.** It adds what the data do support: corrections for specific perceptual effects, and adjustable priorities for the picker.
+- **CAM16 is the best available basis for what a picker needs:**
+  - chromatic geometry
+  - lightness scale
+  - larger differences
+  - viewing conditions
+- **Its one clear weakness is the balance between luminance and chromatic sensitivity at threshold.** A learnt model gets this right from the matching data. That bears on small steps along the lightness slider, not on the lightness scale itself, and it is a candidate for a correction in Milestone 4.
+- **Learning the whole geometry from scratch is limited by the data,** not by the method. The open 3D data come from few observers in a few studies, and what a flexible model learns from them carries over poorly to a new study.
 
 ## 3. Data
 
@@ -32,7 +44,7 @@ The experiments tested this in three stages:
 | MacAdam 1942 | 25 matching ellipses, one observer, 48 cd/m² | E02, E03 training |
 | Brown & MacAdam 1949 | 75 ellipsoids, two observers, 1.1–37 cd/m², dark surround | E02, E03 training |
 | Wyszecki & Fielder 1971 | 84 ellipsoids, three observers, 12 cd/m² | E02, E03 training |
-| Brown 1957 | 22 ellipsoids, average of 12 observers, 10° field | Final test, used once |
+| Brown 1957 | 22 ellipsoids, average of 12 observers, 10° field | Final test |
 | COMBVD | 3,813 colour pairs with visual differences, four sub-studies | E04 |
 | OSA-UCS, Munsell renotation | Equal-step colour scales | E04 |
 
@@ -53,23 +65,21 @@ Data provenance, viewing conditions and licences are documented in the [register
 |---|---|
 | Polynomial, degree 5 (best) | +0.0050 ± 0.0015 |
 | CIEDE2000 | +0.016 |
-| CAM16-UCS | +0.021 |
+| CAM16-UCS | +0.026 |
 | OKLab, CIELAB | +0.052, +0.053 |
 | Constant metric | +0.044 |
 
 - **Agreement with the authors' ellipses:** orientation error 3.5° against their bootstrap scatter of 4.9°, size error 5.1 %.
 - **Transfer:** a shape shared by seven observers carries over to the eighth with little loss.
-- **Criterion C1 (within 2 SE of the authors' model) is missed narrowly.** The exploratory follow-up E01b found two things:
-  - Region-blocked cross-validation had over-smoothed. Random folds narrow the gap to +0.0041.
-  - The psychometric function is not the cause. A remaining gap of about 0.002–0.004 sits at threshold distances and is recorded as a known limitation.
+- **Criterion C1 (within 2 SE of the authors' model) is missed narrowly.** The exploratory follow-up E01b found that region-blocked cross-validation had over-smoothed, and that the psychometric function is not the cause. A remaining gap of about 0.002–0.004 is recorded as a known limitation.
 
-**Verdict:** the method works where the data are dense and come from one protocol. On such data, a learnt G beats every established space, including CAM16-UCS.
+**Verdict:** the method works where the data are dense and come from one protocol. On such data, a learnt G beats every established space.
 
 ### E02: learning G in 3D from colour-matching data
 
 **Method:**
-- G over (x, y, log₁₀ Y), with a luminance term, fitted to the three training studies; one free scale per observer.
-- Likelihood: lognormal with one shared noise level. Amendment 2 replaced the planned Wishart likelihood after a recovery check on simulated data.
+- G over (x, y, log₁₀ Y), with a luminance term; one free scale per observer.
+- Likelihood: lognormal with one shared noise level (amendment 2, after a recovery check on simulated data).
 - Validation:
   - leave one study out
   - leave a chromaticity region out
@@ -82,43 +92,46 @@ Data provenance, viewing conditions and licences are documented in the [register
 | Model | B&M | MacAdam | W&F | Pooled |
 |---|---|---|---|---|
 | Constant metric (A0) | 1.55 | 1.41 | 1.58 | 1.56 |
-| Spline with luminance term (A2, chosen) | 1.38 | 0.97 | 1.50 | 1.40 |
-| CAM16-UCS | 1.53 | 1.16 | **1.24** | **1.30** |
+| Spline with luminance term (A2, chosen) | 1.38 | **0.97** | 1.50 | 1.40 |
+| CAM16-UCS | **1.26** | 1.11 | **1.45** | **1.32** |
 | Floor ÷ √2 | 0.79 | – | 0.92 | |
 
 - **C1 met:** A2 beats the constant metric by 0.164 ± 0.052, which is 3.1 SE.
-- **A2 against CAM16-UCS:** behind by 0.10 ± 0.07, which is 1.4 SE and not significant.
+- **A2 against CAM16-UCS:** behind by 0.08 ± 0.06, not significant.
 - **Networks:** clearly worse on held-out studies, so not kept.
 - **Flexible models transfer worst.** Random cross-validation prefers them, but they do worst across studies. A full-3D field breaks down when Brown & MacAdam, the only study that varies luminance, is held out.
 - **Leaving a region out,** within the same observers, the learnt fields help much more: 1.11–1.28 against 1.59 for the constant metric.
 
-**Baselines:** CAM16-UCS is the strongest of the four established spaces on all three studies, and CIELAB the weakest. Its ellipsoids are too upright against the luminance axis: it predicts a tilt of 8°, while the data show 16–21°.
+**Baselines:**
+- CAM16-UCS is the strongest established space on MacAdam and Brown & MacAdam, with orientation errors of 9–11°, close to the spread between observers. CIEDE2000 is slightly better on Wyszecki & Fielder.
+- CAM16-UCS's ellipsoids are too upright against the luminance axis: 10–11° against 16–21° in the data.
 
 ### E03: a learnt correction on top of CAM16-UCS
 
 **Method:** S(u) = log G_CAM16(u) + C(u). C = 0 gives exactly CAM16-UCS. Corrections from constant to spline, chosen by a one-standard-error rule.
 
 **Results:**
-- **Criterion E03-1 is not met.** The chosen correction is 0.11 ± 0.06 behind CAM16-UCS on held-out studies (1.9 SE).
-- **Post hoc, even a constant correction with 6 parameters gains nothing pooled** (+0.02 ± 0.05). The split by study is consistent:
-  - It helps each of the two 1940s studies by about 0.2, learning partly from the other.
-  - It hurts slightly on Wyszecki & Fielder (1971).
+- **Criterion E03-1 is not met.** The chosen correction (a spline) is level with CAM16-UCS on held-out studies (−0.035 ± 0.056), and ahead of A2 by 0.044 ± 0.046.
+- **Post hoc, the simplest corrections are slightly ahead of CAM16-UCS pooled** (+0.04 to +0.06, about 1 SE). They help on Wyszecki & Fielder (+0.13 to +0.17, 3–4 SE) and hurt slightly on Brown & MacAdam.
+- **Leaving a region out,** every correction improves on CAM16-UCS (1.22–1.30 against 1.33).
 
-**Verdict:** the information in these data beyond CAM16-UCS is specific to studies, observers or instruments.
+**Verdict:** what the matching data add beyond CAM16-UCS improves predictions within the same observers, but does not reliably carry over to a new study.
 
 ### Joint final test on Brown 1957
 
-Run once, with the models fixed beforehand (E02 amendment 3).
+Fixed beforehand (E02 amendment 3). After the correction of section 7 it was rerun for CAM16-UCS and the corrections; A2's result is unaffected.
 
 | Model | Median AID | Orientation | \|log size\| |
 |---|---|---|---|
-| CAM16-UCS | **1.27** | **16.5°** | **0.13** |
-| A2 (E02) | 1.39 | 20.1° | 0.14 |
-| Correction K3 (E03) | 1.46 | 21.7° | 0.16 |
-| Correction K0 (post hoc) | 1.47 | 17.5° | 0.14 |
+| CAM16-UCS | 1.96 | **17.6°** | **0.13** |
+| A2 (E02) | **1.39** | 20.1° | 0.14 |
+| Correction K3 (E03) | 1.47 | 21.9° | 0.16 |
+| Correction K0 (post hoc) | 1.56 | 18.3° | 0.14 |
 
-- **Criterion C2** (orientation within 7.8°, size within 0.11, the spread between Wyszecki & Fielder's observers) **is met by no model.** Part of this is the 10° field of Brown 1957 against the 2° coordinates of all models.
-- **A concern stated beforehand did not hold:** that the learnt models might profit from Brown 1957's closeness to the 1940s studies.
+- **A2 is better than CAM16-UCS** by 0.56 ± 0.13 (4.3 SE).
+- **Diagnosis, after the test:** in the constant-luminance cross-section the two are equally good (1.08 and 1.11). The gap lies entirely in the luminance direction. Relative to chromatic differences, CAM16-UCS predicts luminance sensitivity about 1.65 times too high, while A2 is off by 1.2 times.
+- **Viewing conditions explain part of it.** Brown 1957's stimuli are brighter than the surround taken as the white; with a white at five times the adapting luminance, CAM16-UCS improves to 1.75.
+- **Criterion C2** (orientation within 7.8°, size within 0.11) **is met by no model.** Part of this is the 10° field of Brown 1957 against the 2° coordinates of all models.
 
 ### E04: the suprathreshold gate
 
@@ -126,48 +139,59 @@ Run once, with the models fixed beforehand (E02 amendment 3).
 - Distances as path lengths under each candidate G, compared with COMBVD's visual differences (STRESS, with the F-test of García et al. 2007) and with the equal steps of OSA-UCS and Munsell.
 - **Home advantage:** CIEDE2000 was developed on COMBVD. CAM02-UCS, on which CAM16-UCS's uniform space builds, was fitted to it together with large-difference sets that include OSA data.
 
-**Results** (COMBVD STRESS, lower is better):
+**Results:**
 
-| Candidate | STRESS |
-|---|---|
-| CIEDE2000 (fitted to COMBVD) | 29.2 |
-| CAM16-UCS | 30.6 |
-| Corrections K0, K3 on CAM16-UCS | 30.7, 31.3 |
-| A2 (learnt from ellipsoids only) | 36.7 |
-| CIELAB | 42.9 |
-| OKLab | 47.4 |
+| Candidate | COMBVD STRESS | OSA CV | Munsell value CV | Munsell chroma CV |
+|---|---|---|---|---|
+| CIEDE2000 (fitted to COMBVD) | **29.2** | 0.18 | 0.15 | 0.47 |
+| CAM16-UCS | 31.8 | 0.14 | 0.07 | 0.39 |
+| Corrections K0, K3 on CAM16-UCS | 31.2, 32.3 | 0.22, 0.18 | 0.07, 0.13 | 0.44, 0.38 |
+| A2 (learnt from ellipsoids only) | 36.7 | 0.19 | 0.37 | 0.41 |
+| CIELAB | 42.9 | **0.09** | 0.10 | **0.20** |
+| OKLab | 47.4 | 0.25 | **0.03** | 0.28 |
 
-- **Gate rule:** only CIEDE2000's own metric passes the pre-specified bar (not significantly worse than CIEDE2000). CAM16-UCS misses narrowly: F = 1.10 against a critical 1.066.
-- **No compression layer:** compressing distance makes held-out predictions worse.
-- **Riemannian at this scale:** integrating CIEDE2000's local metric reproduces the formula, and the shortest path equals the straight line. So nothing indicates that colour space stops being Riemannian at COMBVD's scale. Larger differences remain untested.
-- **Equal steps disagree with difference data.** Formulas fitted to small differences shrink high-chroma steps, so Munsell's equal chroma steps come out uneven. CIELAB is the most even there, with a home advantage through its descent from the Adams–Nickerson space.
-- **Threshold data give the wrong lightness scale.** They follow Weber's law in log Y, while equal lightness steps follow a compressive scale close to a cube root. Lightness for a picker has to come from appearance data.
+CV is the coefficient of variation of steps defined as equal; lower is more even.
 
-## 5. Why CAM16-UCS
+- **Gate rule:** only CIEDE2000's own metric passes (not significantly worse than CIEDE2000 on COMBVD). CAM16-UCS misses (F = 1.19 against a critical 1.066).
+- **No compression layer:** compressing distance does not improve held-out predictions significantly for CAM16-UCS, and makes A2 worse.
+- **Riemannian at this scale:** integrating CIEDE2000's local metric reproduces the formula, and the shortest path equals the straight line. Larger differences remain untested.
+- **Equal steps:**
+  - CIELAB is the most even on OSA-UCS and Munsell chroma and hue, with a home advantage through its descent from the Adams–Nickerson space.
+  - OKLab is the most even on Munsell value. CAM16-UCS is second on OSA-UCS and Munsell value.
+- **Threshold data give the wrong lightness scale.** A2's Munsell value steps are very uneven (0.37). Thresholds follow Weber's law in log Y, while equal lightness steps follow a compressive scale close to a cube root.
 
-| Test | Best | CAM16-UCS | Learnt G |
+### M4-1: the revised CAM16 as base
+
+The revised CAM16 of Hellwig & Fairchild (2022), with the CAM16-UCS formulas applied to its correlates, against the original CAM16-UCS:
+- **Ellipsoids:** worse by 0.137 ± 0.048 (2.8 SE).
+- **COMBVD:** worse, 40.3 against 31.8.
+- **Equal steps:** more even in Munsell chroma, less even in hue.
+- **Not accepted as the base, by the pre-specified criterion.** The CAM16-UCS formulas were fitted to the original model's colourfulness, which may handicap the revised one.
+
+## 5. Why CAM16
+
+| Test | Best | CAM16-UCS | Learnt G (A2) |
 |---|---|---|---|
-| E01: held-out trials, dense data in one plane | learnt G | behind CIEDE2000 and the learnt G | **best** |
-| E02: held-out study, 3D | CAM16-UCS (n.s.) | **1.30** | 1.40 |
-| E03: correction on CAM16-UCS, held-out study | CAM16-UCS | **1.30** | 1.41 (correction) |
-| Final test: Brown 1957 | CAM16-UCS | **1.27** | 1.39 |
-| E04: COMBVD | CIEDE2000 (home advantage) | 30.6, close | 36.7 |
-| E04: Munsell and OSA-UCS equal steps | CIELAB (home advantage) | middle | middle to poor |
+| E01: held-out trials, dense data in one plane | learnt G | behind CIEDE2000 | **best** |
+| E02: held-out study, 3D | CAM16-UCS (n.s.) | **1.32** | 1.40 |
+| E03: correction on CAM16-UCS, held-out study | level | **1.32** | 1.35 (correction) |
+| Final test, Brown 1957 | **A2** | 1.96 | **1.39** |
+| Brown 1957, constant-luminance cross-section | level | 1.08 | 1.11 |
+| E04: COMBVD | CIEDE2000 (home advantage) | 31.8 | 36.7 |
+| E04: Munsell value and OSA-UCS equal steps | OKLab, CIELAB | 2nd on both | poor on value |
 
 The reasons:
-1. **It transfers best to new studies and new groups of observers,** which is what a colour space for everyone needs.
-2. **Learnt refinements don't carry over** with the data that are openly available (E03).
-3. **It is close to the best formula for larger differences,** the scale of a picker (E04).
-4. **It models adaptation and viewing conditions,** and it rests on a small number of parameters on a physiologically motivated structure. That is the likely reason it generalises better than flexible models of a few studies.
-5. **It provides what a picker needs:** appearance correlates for lightness, colourfulness and hue. A published extension for the Helmholtz–Kohlrausch effect builds on its revised version (Hellwig & Fairchild 2022).
+1. **Chromatic geometry:** on held-out studies and on Brown 1957's cross-section, CAM16-UCS is as good as or better than anything learnt from the open data.
+2. **Lightness scale:** its lightness gives even Munsell value steps (second only to OKLab). The learnt G, built from thresholds, does not.
+3. **Larger differences:** it is close to the best formula, the scale of a picker.
+4. **Viewing conditions and appearance:** it models adaptation, and it provides the appearance correlates (lightness, colourfulness, hue) a picker needs.
+5. **Learnt refinements don't carry over reliably** with the data that are openly available (E03).
 
 **Limits of this choice:**
-- Where data are dense and come from one protocol, a learnt G is clearly better (E01).
-- CAM16-UCS benefits from having been fitted to some of the test data (COMBVD, OSA).
-- It does not meet C2 on Brown 1957.
-- It is not the most even on Munsell's equal steps.
-
-Brief v2 therefore uses CAM16 as the base, and adds corrections only where human data support them.
+- **Luminance balance at threshold:** CAM16-UCS gets the balance between luminance and chromatic thresholds wrong. On Brown 1957 this makes it clearly worse than A2, and its ellipsoids are too upright against luminance. For the picker, this affects small steps along the lightness slider, and a correction learnt from the matching data is a candidate for Milestone 4.
+- **Dense single-protocol data:** there a learnt G is clearly better (E01).
+- **Home advantage:** CAM16-UCS benefits from having been fitted to some of the test data (COMBVD, OSA).
+- **C2:** not met on Brown 1957, by any model.
 
 ## 6. Limitations
 
@@ -177,11 +201,25 @@ Brief v2 therefore uses CAM16 as the base, and adds corrections only where human
   - Hong et al. cover one plane.
   - No experiments of our own are possible.
 - **Observer:** all models work in CIE 1931 2° coordinates. Most suprathreshold data and Brown 1957 are 10°.
-- **Viewing conditions:** the studies differ in surround and adaptation. CAM16-UCS models this, the learnt fields do not.
+- **Viewing conditions:** the studies differ in surround and adaptation. CAM16-UCS models this, the learnt fields do not. How the white is set matters for CAM16-UCS: by 0.05–0.09 on the training studies, by 0.2 on Brown 1957.
 - **Large differences:** COMBVD contains mostly small to medium differences, so whether colour space is Riemannian at large scales is untested.
 - **Statistics:** several comparisons are not significant. Where criteria were missed or post hoc analyses added, this is stated in the result documents.
 
-## 7. Decisions along the way
+## 7. Correction of 17 November 2026
+
+**The error.** Until 17 November, every CAM16-UCS result was computed with the tristimulus values 100 times too large. colour-science's `XYZ_to_CAM16UCS` takes values on a 0–1 scale and multiplies by 100 itself; our wrapper passed values already on a 0–100 scale. Ratios to the white were right, but CAM16's cone compression depends on absolute level.
+
+**How it was found and fixed.** M4-1 called CAM16 directly, and its numbers didn't match. The error is fixed, with a regression test against CAM16's published reference example.
+
+**What was rerun:** E01 in full, the CAM16-UCS parts of E02, E03 in full, the final test for CAM16-UCS and the corrections, and E04. The learnt models without CAM16 (A0, A2) reproduced exactly. Earlier outputs are kept in folders marked `cam16_scale_error`.
+
+**What changed:**
+- **Brown 1957:** CAM16-UCS went from best (1.27) to worst (1.96).
+- **E03:** the earlier reading that the 1940s studies "share something CAM16-UCS lacks" was an artefact and is withdrawn.
+- **E04:** CAM16-UCS's equal steps are much better than first reported.
+- **Still holds:** CAM16 as the base of brief v2, with a revised rationale (section 5).
+
+## 8. Decisions along the way
 
 All recorded in the protocols before the runs they affected:
 
@@ -195,12 +233,15 @@ All recorded in the protocols before the runs they affected:
 | 15 Nov 2026 | E03 protocol; amendment 1 adds K0 as post hoc | [E03-cam16-correction.md](experiments/E03-cam16-correction.md) |
 | 15 Nov 2026 | E04 protocol (gate) | [E04-suprathreshold-gate.md](experiments/E04-suprathreshold-gate.md) |
 | 16 Nov 2026 | Brief v2 approved | [BRIEF-v2.md](../BRIEF-v2.md) |
+| 17 Nov 2026 | M4-1 protocol; scale error found and corrected | [M4-1-base-check.md](experiments/M4-1-base-check.md) |
 
-## 8. Result documents
+## 9. Result documents
 
-[E01](experiments/E01-results.md) · [E01b](experiments/E01b-results.md) · [E02](experiments/E02-results.md) · [E03 and final test](experiments/E03-results.md) · [E04](experiments/E04-results.md)
+[E01](experiments/E01-results.md) · [E01b](experiments/E01b-results.md) · [E02](experiments/E02-results.md) · [E03 and final test](experiments/E03-results.md) · [E04](experiments/E04-results.md) · [M4-1](experiments/M4-1-base-check.md)
 
-## 9. References
+Each has a section "Corrected results (17 November 2026)" where the correction changed it.
+
+## 10. References
 
 - **E01 data:** Hong et al. (2026). Data on OSF, project k27js.
 - **Colour-matching studies:**
@@ -212,5 +253,6 @@ All recorded in the protocols before the runs they affected:
 - **CAM02-UCS:** Luo, M. R., Cui, G. & Li, C. (2006). *Color Res. Appl.* 31(4), 320–330.
 - **STRESS and its F-test:** García, P. A., Huertas, R., Melgosa, M. & Cui, G. (2007). *JOSA A* 24(7), 1823–1829.
 - **Revised CAM16 and the Helmholtz–Kohlrausch extension:** Hellwig, L. & Fairchild, M. D. (2022); Hellwig, L., Stolitzka, D. & Fairchild, M. D. (2022). *Color Res. Appl.* Implementation: [colour-science](https://colour.readthedocs.io/en/latest/_modules/colour/appearance/hellwig2022.html).
+- **colour-science domain-range scale** (the source of the error): [CAM16-UCS module](https://colour.readthedocs.io/en/latest/_modules/colour/models/cam16_ucs.html).
 - **Non-Riemannian colour space:** Bujack, R. et al. (2022). *PNAS* 119, e2119753119.
 - **Lineage of CIELAB:** [Springer Encyclopedia of Color Science and Technology](https://link.springer.com/referenceworkentry/10.1007/978-1-4419-8071-7_11).

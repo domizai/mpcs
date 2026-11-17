@@ -1,5 +1,7 @@
 # E04 results: the suprathreshold gate
 
+> **Correction, 17 November 2026.** Every CAM16-UCS result in this document was computed with a scale error (stimuli evaluated 100 times too bright) and is superseded by the section "Corrected results (17 November 2026)" at the end; see also [M4-1](M4-1-base-check.md). Results of the learnt models that don't use CAM16 (A0, A2) are not affected.
+
 Protocol: [E04-suprathreshold-gate.md](E04-suprathreshold-gate.md), fixed before running. Run on 15 November 2026 in 50 seconds. Script: `research/experiments/e04/run_e04.py`; helpers in `research/src/mpcs_research/metric/suprathreshold_eval.py` (tests in `research/tests/test_suprathreshold_eval.py`; 131 tests in total pass). Output: `research/results/e04/results.txt` and `results.json`.
 
 The data: COMBVD 3,813 pairs; OSA-UCS 344 equal-step pairs; Munsell 2,281 value steps, 2,374 chroma steps and 2,594 hue steps.
@@ -92,3 +94,28 @@ Sources for the lineage of CIELAB:
 - [Springer Encyclopedia of Color Science and Technology, CIELAB entry](https://link.springer.com/referenceworkentry/10.1007/978-1-4419-8071-7_11)
 - [Glasser et al., The CIE 1976 Color-Difference Formulae](https://literature.wolkersdorfer.info/literature/The%20CIE%201976%20Color-Difference%20Formulae.pdf)
 - [Seymour, TAGA 2022](https://library-files.taga.org/2022-proceedings/T20220135.pdf)
+
+## Corrected results (17 November 2026)
+
+Rerun after fixing the CAM16-UCS scale error (see [M4-1](M4-1-base-check.md)). The E03 corrections were refitted on the correct base. The rows for CAM16-UCS, K0 and K3 above are superseded. The earlier output is kept in `research/results/e04/cam16_scale_error/`.
+
+| Candidate | COMBVD STRESS | F vs CIEDE2000 | Compression, held out | OSA CV | Munsell value | chroma | hue |
+|---|---|---|---|---|---|---|---|
+| CIEDE2000 | 29.2 | – | 28.2, better | 0.18 | 0.15 | 0.47 | 0.34 |
+| CAM16-UCS | 31.8 | 1.19, fails | 31.1, no significant difference | **0.14** | **0.07** | 0.39 | 0.36 |
+| K0 (post hoc) | 31.2 | 1.14, fails | 34.1, worse | 0.22 | 0.07 | 0.44 | 0.40 |
+| K3 | 32.3 | 1.23, fails | 34.1, worse | 0.18 | 0.13 | 0.38 | 0.40 |
+| A2 | 36.7 | 1.58, fails | 38.9, worse | 0.19 | 0.37 | 0.41 | 0.34 |
+
+CIELAB (OSA 0.09; Munsell 0.10 / 0.20 / 0.33) and OKLab (Munsell value 0.03) are unchanged.
+
+**Gate decisions, unchanged:**
+- **No compression layer.** Compression does not help CAM16-UCS significantly and makes A2 worse.
+- **Outcome (a):** only CIEDE2000's own metric passes.
+
+**Changed readings:**
+- **CAM16-UCS is a little further from CIEDE2000 on COMBVD** than reported (31.8 against 30.6).
+- **On equal steps it is much better than reported:**
+  - OSA-UCS CV 0.14, second only to CIELAB
+  - Munsell value 0.07, second only to OKLab
+- **"Formulas fitted to small differences make Munsell chroma steps uneven"** still holds for CIEDE2000 (0.47). For CAM16-UCS it is weaker (0.39), against CIELAB's 0.20.

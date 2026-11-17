@@ -1,5 +1,7 @@
 # E03 results: a learnt correction on top of CAM16-UCS
 
+> **Correction, 17 November 2026.** Every CAM16-UCS result in this document was computed with a scale error (stimuli evaluated 100 times too bright) and is superseded by the section "Corrected results (17 November 2026)" at the end; see also [M4-1](M4-1-base-check.md). Results of the learnt models that don't use CAM16 (A0, A2) are not affected.
+
 Protocol: [E03-cam16-correction.md](E03-cam16-correction.md), fixed before running. Results: `research/results/e03/main/` (`summary.txt`, `summary.json`; fitted corrections on all training data in `models/`). Run on 15 November 2026: 4.5 minutes on 16 processes, no failed or diverged fits. The pipeline was first checked with truncated settings (two μ values, 100 iterations); those numbers changed nothing. Brown 1957 has not been used.
 
 ## Cross-validation and selection
@@ -118,3 +120,75 @@ Paired differences in median AID (positive = first model better), SE by bootstra
    - data that represent many observers under one protocol, such as Hong et al. 2026 (E01) or averages like Brown 1957
    - other kinds of evidence, such as the deferred suprathreshold and shape sets, not more flexible models of these four studies
 4. **Curvature.** A metric derived from a Euclidean colour space under fixed viewing conditions, such as CAM16-UCS, is flat by construction: its Riemann curvature is zero. The curvature analysis planned for the leading model therefore needs a decision about which metric it should describe. That decision belongs to the next step.
+
+## Corrected results (17 November 2026)
+
+E03 and the final test were rerun after fixing the CAM16-UCS scale error (see [M4-1](M4-1-base-check.md)). The corrections are now built on the correct CAM16-UCS metric. The sections above are superseded by this one, except where noted. The earlier output is kept in `research/results/e03/main_cam16_scale_error/` and `research/results/final_test_cam16_scale_error/`.
+
+### E03, corrected
+
+The one-SE rule again chose K3 xy-only (μ = 0.1), and K3 in every fold.
+
+| Model | B&M | MacAdam | W&F | Pooled |
+|---|---|---|---|---|
+| K0 xy-only | 1.38 | 0.93 | 1.32 | 1.26 |
+| K1 xy-only | 1.29 | 1.10 | 1.28 | 1.26 |
+| K2 xy-only | 1.31 | 1.02 | 1.34 | 1.31 |
+| K3, chosen per fold | 1.35 | **0.90** | 1.46 | 1.35 |
+| CAM16-UCS | **1.26** | 1.11 | 1.45 | 1.32 |
+| A2 (E02-4) | 1.38 | 0.97 | 1.50 | 1.40 |
+
+- **E03-1 is still not met.** The chosen correction is behind CAM16-UCS by 0.035 ± 0.056 (−0.6 SE), and ahead of A2 by 0.044 ± 0.046.
+- **The chosen correction moves G from CAM16-UCS** by a median AID of 0.90.
+- **Leaving a region out,** every correction improves on CAM16-UCS: 1.22–1.30 pooled, against 1.33.
+
+**Post hoc, corrected** (bootstrap against CAM16-UCS; positive = better):
+
+| Correction | Pooled | B&M | MacAdam | W&F |
+|---|---|---|---|---|
+| K0 xy-only | +0.054 ± 0.043 | −0.12 ± 0.09 | +0.18 ± 0.07 | +0.13 ± 0.04 |
+| K0 luminance term | +0.042 ± 0.041 | −0.12 ± 0.09 | +0.06 ± 0.07 | +0.13 ± 0.04 |
+| K1 xy-only | +0.059 ± 0.046 | −0.03 ± 0.11 | +0.01 ± 0.11 | +0.17 ± 0.04 |
+
+**Withdrawn:** the reading that "the 1940s studies share something CAM16-UCS lacks". It was an artefact of the scale error. Corrected, the simple corrections:
+- help on Wyszecki & Fielder, by 0.13–0.17, about 3–4 SE
+- help partly on MacAdam
+- hurt slightly on Brown & MacAdam
+
+Pooled, no correction beats CAM16-UCS significantly. **Unchanged:** the more flexible the correction, the better within the same observers and the less it transfers to a new study.
+
+### Joint final test on Brown 1957, corrected
+
+Rerun as a correction of the error, with the same models and criteria. A2 is unaffected and gives the same result. Brown 1957 was no longer blind for CAM16-UCS and the corrections.
+
+| Model | AID | Orientation | \|log axis ratio\| | \|log size\| | \|Δθ\| | C2 |
+|---|---|---|---|---|---|---|
+| CAM16-UCS | 1.96 | 17.6° | 0.14 | 0.13 | 4.7° | not met |
+| **A2 with luminance term** | **1.39** | 20.1° | 0.20 | 0.14 | **3.7°** | not met |
+| K3 xy-only (E03) | 1.47 | 21.9° | 0.18 | 0.16 | 6.0° | not met |
+| K0 with luminance term (post hoc) | 1.56 | 18.3° | 0.14 | 0.14 | 5.0° | not met |
+
+Paired differences in median AID (positive = first better):
+
+| Comparison | Difference |
+|---|---|
+| A2 vs CAM16-UCS | +0.56 ± 0.13 (4.3 SE) |
+| K3 vs CAM16-UCS | +0.49 ± 0.13 (3.7 SE) |
+| K3 vs A2 | −0.08 ± 0.08 |
+| K0 vs CAM16-UCS (post hoc) | +0.40 ± 0.09 |
+
+**Diagnosis,** after the test:
+- **The gap is entirely in the luminance direction.** In the constant-luminance cross-section, CAM16-UCS (AID 1.08) is as good as A2 (1.11).
+- **The balance between luminance and chromatic sensitivity is off.** After a common scale, CAM16-UCS predicts luminance sensitivity 1.65 times too high relative to chromatic sensitivity (median log ratio +0.50); A2 is off by +0.19.
+- **The viewing assumption explains only part of it.** Brown 1957's stimuli (10–22 cd/m²) are brighter than the surround that the main rule takes as the white. With the grey-world rule, CAM16-UCS improves to 1.75; that is a sensitivity check after the test.
+
+**Changed readings:**
+- **CAM16-UCS does not predict Brown 1957 best: A2 does.**
+- **The learnt models' advantage comes from the luminance-to-chroma balance they learnt from the matching data,** not from a better chromatic geometry.
+
+### Conclusion of E02 and E03, corrected
+
+1. **Method:** unchanged. Learning G works technically and beats a constant metric on held-out studies (C1).
+2. **Chromatic geometry:** CAM16-UCS is as good as or better than the learnt models on held-out studies, pooled 1.32 against 1.40, and on Brown 1957's cross-section.
+3. **Luminance direction:** the learnt models get the balance between luminance and chromatic thresholds clearly better on Brown 1957, and CAM16-UCS's ellipsoids are too upright against luminance. This bears on thresholds, not on the lightness scale of a picker: in E04 CAM16 lightness gives the most even Munsell value steps after OKLab.
+4. **Corrections on top of CAM16-UCS:** none transfers significantly better pooled. Simple corrections help on Wyszecki & Fielder.

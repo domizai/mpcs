@@ -1,5 +1,7 @@
 # E01 results: metric prototype on Hong et al. (2026)
 
+> **Correction, 17 November 2026.** Every CAM16-UCS result in this document was computed with a scale error (stimuli evaluated 100 times too bright) and is superseded by the section "Corrected results (17 November 2026)" at the end; see also [M4-1](M4-1-base-check.md). Results of the learnt models that don't use CAM16 (A0, A2) are not affected.
+
 Run 14 November 2026. Protocol: [E01-E02-metric-prototype.md](E01-E02-metric-prototype.md), fixed before running. Configuration: `research/experiments/e01/config.yaml`. Results: `research/results/e01/`.
 
 ## Summary
@@ -107,3 +109,14 @@ The main run takes about 17 minutes with 8 processes, the rest a few minutes. Se
 ## Follow-up
 
 The exploratory follow-up [E01b](E01b-results.md) looked for the cause of the C1 gap. The blocked cross-validation over-smooths; random folds narrow the gap a little (A1-5: +0.0041 ± 0.0014). The psychometric function is not the cause. A gap of about 0.002–0.004 remains at threshold distances. The E01 verdict stays as it is.
+
+## Corrected results (17 November 2026)
+
+E01 was rerun in full after fixing the CAM16-UCS scale error (see [M4-1](M4-1-base-check.md)). All learnt models and the other baselines reproduce exactly. Only the CAM16-UCS row changes:
+
+| Baseline | NLL | Δ vs reference | Threshold in its units |
+|---|---|---|---|
+| CAM16-UCS, before | 0.5370 | +0.0212 ± 0.0049 | 3.0 |
+| CAM16-UCS, corrected | 0.5421 | +0.0263 ± 0.0054 | 2.3 |
+
+The ranking of the baselines (CIEDE2000, CAM16-UCS, then OKLab and CIELAB) and every conclusion of E01 are unchanged. The earlier output is kept in `research/results/e01_cam16_scale_error/`.
