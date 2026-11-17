@@ -1,6 +1,6 @@
 # M4-3: lightness with the Helmholtz–Kohlrausch effect
 
-Draft for review, 17 November 2026. Brief v2, section 4: the picker's lightness L should include the Helmholtz–Kohlrausch effect, so that colours at the same L look equally light. The published model (Hellwig, Stolitzka & Fairchild 2022) builds on the revised CAM16, which M4-1 did not accept as the base. This step checks how to obtain it on the original CAM16.
+17 November 2026; decision adopted the same day. Brief v2, section 4: the picker's lightness L should include the Helmholtz–Kohlrausch effect, so that colours at the same L look equally light. The published model (Hellwig, Stolitzka & Fairchild 2022) builds on the revised CAM16, which M4-1 did not accept as the base. This step checks how to obtain it on the original CAM16.
 
 ## The published model
 
@@ -50,7 +50,7 @@ Script: `research/experiments/m4/hk_check.py`; output in `research/results/m4/hk
 
 **Reach.** With V1 on the original CAM16 at the reference viewing condition, white has 102.2 and the lightest sRGB colour 103.0, a near-white cyan; 0.01 % of sRGB lies above white. Saturated yellow comes out at 98.7 and cyan at 98.4. As assumed in brief v2, the correction costs essentially no reach.
 
-## Proposed decision
+## Decision (adopted 17 November 2026)
 
 **The picker's lightness is ℓ = J + f(h) · C^0.587, the published formula on the original CAM16 (V1), unchanged. No refit.**
 

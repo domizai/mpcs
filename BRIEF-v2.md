@@ -206,3 +206,4 @@ The evidence behind this brief, and why it builds on CAM16, is summarised in the
   - A fitted correction of CAM16 hue did not transfer between data sets, so it was not adopted.
   - By the user's decision, the perceived hue θ is taken from OKLab: the OKLab hue angle, combined with CAM16 lightness and colourfulness, and blended into CAM16 hue near the neutral axis.
   - The perceptual layer is therefore CAM16 for lightness and colourfulness, and OKLab for hue ([M4-2](docs/experiments/M4-2-hue-correction.md)).
+- **17 November 2026 (M4-3):** the picker's lightness is ℓ = J + f(h) · C^0.587, the published Helmholtz–Kohlrausch formula (Hellwig, Stolitzka & Fairchild 2022) applied unchanged to the original CAM16's J, C and h. Without it, CAM16 rates chromatic colours 4–6 lightness units too dark on three classic data sets; with it, most of that error is removed, at essentially no cost in sRGB reach ([M4-3](docs/experiments/M4-3-hk-lightness.md)).
