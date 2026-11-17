@@ -49,6 +49,8 @@ Script: `research/experiments/m4/hue_check.py`; output in `research/results/m4/h
 
     Δ(h, J, M) = Σ_{k=0..K} Σ_{b ∈ {1, m, j}} [ a_kb cos(k h) + c_kb sin(k h) ] · b,   m = M / 50,  j = (J − 50) / 50
 
+(Amended before the main fit: the terms b = 1 are removed; see amendment 1.)
+
 - A smooth correction: Fourier terms in hue, each varying linearly with colourfulness (Abney) and lightness (Bezold–Brücke).
 - Hue order 0 to K: 3 (2K + 1) parameters; K from {1, 2, 3, 4}.
 - **Invertibility:** for constant J and M, θ must increase with h (∂Δ/∂h > −0.9 on a dense grid over the sRGB gamut), enforced by a penalty and checked after fitting.
@@ -82,3 +84,83 @@ The loss is the mean squared residual, with each family weighted equally.
 **Not part of this step:**
 - **Hue spacing:** where the unique hues sit, and whether equal H steps look equal. That is the open question in brief v2, section 5.
 - **Viewing conditions:** the correction is fitted at the reference viewing condition. A sensitivity check with the white at 30 and 300 cd/m² is reported.
+
+## Amendment 1 (17 November 2026, after a smoke test, before the main fit)
+
+- **The change:** the terms of Δ that depend on hue alone (b = 1) are removed. The model becomes
+
+      Δ(h, J, M) = Σ_{k=0..K} Σ_{b ∈ {m, j}} [ a_kb cos(k h) + c_kb sin(k h) ] · b
+
+  with 2 (2K + 1) parameters, and Δ = 0 at J = 50 and M = 0.
+- **Reason, identifiability:** a correction that depends on hue alone re-spaces the hue circle but leaves every line of constant hue unchanged, so constant-hue data can't determine it. In the smoke test (truncated settings: two λ values, K ≤ 2, 30 iterations), these terms drifted to large values: |Δ| up to 26° on the data points, with residuals barely changing. Hue spacing is explicitly not part of this step.
+- **Disclosure:** the smoke test's held-out numbers were seen. The change follows from the model's structure, not from those numbers, and the criterion and procedure are otherwise unchanged.
+
+## Results (17 November 2026)
+
+Script: `research/experiments/m4/hue_fit.py`; output in `research/results/m4/hue_fit/` (summary, per-family results, cross-validation, the final correction). 2,580 fits for leave-one-family-out, plus the leave-one-data-set-out and final fits.
+
+**Model choice (one-SE rule):** K = 3 and λ = 10⁻³ on all data. Per fold: K 1–4, λ 10⁻³–10⁻². Within the training data, leaving one family out, the correction reduces the mean squared residual from 61 to 19.
+
+**Leave one data set out** (median RMS residual per held-out family, in CAM16 hue degrees):
+
+| Data set | CAM16 | Corrected | OKLab |
+|---|---|---|---|
+| Hung & Berns | 5.71 | 3.53 | 3.78 |
+| Ebner & Fairchild | 4.27 | 3.93 | 2.93 |
+| Xiao | 4.20 | 5.26 | 3.51 |
+
+- **Pooled improvement over CAM16:** +0.70 ± 0.66 (1.1 SE).
+- **Per data set:**
+  - Hung & Berns: +2.17 ± 1.22
+  - Ebner & Fairchild: +0.34 ± 0.85
+  - Xiao: −1.06 ± 0.95
+- **Against OKLab:** −0.56 ± 0.48.
+- **Xiao's unique hues,** drift over the 9 settings, CAM16 → corrected: red 7.7° → 6.0°, yellow 25.4° → 21.9°, green 16.7° → 19.0°, blue 9.8° → 11.6°.
+
+**Criterion M4-2 is not met.** By the protocol, CAM16 hue is used unchanged, and its drift is documented as a limitation.
+
+**Final correction, for the record only (not adopted):**
+- Within the sRGB gamut, |Δ| reaches 36°, 29° at the 95th percentile, mostly where the gamut extends beyond the data.
+- The smallest dθ/dh is 0.08, close to the invertibility bound.
+- In-sample with the white at 30 and 300 cd/m², the residual changes little (CAM16 4.7 and 4.4; corrected 3.0 and 3.5).
+
+**Reading:**
+- **The pattern of E02 and E03 again.** The correction captures the drift within the data it was fitted to, but does not transfer between data sets: it helps on Hung & Berns, hardly on Ebner & Fairchild, and hurts on Xiao. The three sets differ in display, viewing conditions and task, and 43 families are too few to learn a general correction with 14 parameters.
+- **OKLab's hue is better than CAM16's on all three sets.**
+  - On Hung & Berns and Ebner & Fairchild it has a home advantage: its hue comes from IPT, which was fitted to these two constant-hue sets (sources below).
+  - On Xiao, which is independent for both, OKLab is better by 0.7° in median (3.51 against 4.20) over only four unique hues; not tested for significance.
+- **The lightness-dependent drift** (yellow, green, blue along lightness) remains the largest effect, and no candidate removes it.
+
+**Open decision:** whether the perceptual layer should take its hue from IPT or OKLab instead of CAM16. That would be a new step with its own protocol. The only independent test set is Xiao, with four hues, so it could not give a strong answer.
+
+Sources on OKLab's and IPT's derivation:
+- [Ottosson, A perceptual color space for image processing](https://dcmpx.remotevs.com/io/github/bottosson/SL/posts/oklab)
+- [Smashing Magazine interview with Björn Ottosson](https://shop.smashingmagazine.com/2024/10/interview-bjorn-ottosson-creator-oklab-color-space/)
+- [Ebner & Fairchild, IPT (CIC 1998)](https://library.imaging.org/cic/articles/6/1/art00003)
+- [Oklab summary (Wikiwand)](https://www.wikiwand.com/en/articles/OKLab)
+
+## Decision: hue from OKLab (17 November 2026)
+
+After M4-2, the user decided that the perceptual layer takes its hue from IPT or OKLab instead of CAM16. A descriptive comparison chose between the two. Script: `research/experiments/m4/hue_source.py`; output in `research/results/m4/hue_source.txt`.
+
+| Data set | CAM16 | IPT | OKLab |
+|---|---|---|---|
+| Hung & Berns | 5.71 | 5.21 | **3.78** |
+| Ebner & Fairchild | 4.27 | **2.74** | 2.93 |
+| Xiao (independent for both) | 4.20 | **3.46** | 3.51 |
+
+The values are the median RMS residual per family, in each space's own hue degrees.
+
+**Can it be combined with CAM16?** With CAM16 lightness and colourfulness held fixed, the picker's hue must rise monotonically with CAM16 hue, or the hue circle would fold. Checked on a grid inside the sRGB gamut, at 1° steps:
+- **From colourfulness M ≥ 6, both are monotone.** The smallest slope is 0.79 for OKLab and 0.60 for IPT.
+- **At M = 2 near white, 0.1–0.2 % of the steps run backwards.** There, CAM16 (incomplete adaptation) and OKLab place the neutral axis at slightly different points.
+
+**Decision: OKLab hue.**
+- It is clearly better on Hung & Berns, slightly worse on Ebner & Fairchild, and level on the independent Xiao set.
+- It is monotone with a larger margin.
+- Both IPT and OKLab have a home advantage on Hung & Berns and Ebner & Fairchild.
+
+**Construction, for M4-4:**
+- The picker's hue θ is the OKLab hue angle. For given CAM16 J and M, the CAM16 hue h is found by a 1D search.
+- Near the neutral axis, θ blends smoothly into CAM16 hue, below a colourfulness to be set in M4-4 (about M = 6).
+- Hue spacing remains the open question of brief v2.

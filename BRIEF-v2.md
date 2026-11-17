@@ -202,3 +202,7 @@ The evidence behind this brief, and why it builds on CAM16, is summarised in the
   - A scale error in the CAM16-UCS code invalidated the CAM16 results of E01–E04. After rerunning, section 4's rationale for CAM16 is reworded: no longer "best on held-out studies and on Brown 1957", but best for chromatic geometry, the lightness scale and larger differences, with a weakness in the luminance-to-chroma balance at threshold.
   - M4-1 did not accept the revised CAM16, so the base is the original CAM16.
   - The objective and the weight scheme are unchanged.
+- **17 November 2026 (M4-2):**
+  - A fitted correction of CAM16 hue did not transfer between data sets, so it was not adopted.
+  - By the user's decision, the perceived hue θ is taken from OKLab: the OKLab hue angle, combined with CAM16 lightness and colourfulness, and blended into CAM16 hue near the neutral axis.
+  - The perceptual layer is therefore CAM16 for lightness and colourfulness, and OKLab for hue ([M4-2](docs/experiments/M4-2-hue-correction.md)).
