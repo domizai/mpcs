@@ -58,3 +58,98 @@ Measured in MPCS's correlates: lightness ℓ with Helmholtz–Kohlrausch, colour
 - **Output:** one table per measure, plus a short summary with the trade-offs per weight setting, and figures of the hue strips for all spaces.
 - **No pass/fail criteria.** The question is whether the weights produce meaningful, distinct trade-offs (brief v1, section 14.11) and how MPCS compares with existing pickers.
 - **Claims of perceptual superiority** will only be made where section B supports them.
+
+## Results (17 November 2026)
+
+Protocol approved and ColorAide 8.16 added as a research dependency. Code: `research/src/mpcs_research/picker_spaces.py` (adapters), `research/experiments/m5/evaluate.py`. Output in `research/results/m5/evaluation.txt` and `.json`, figure `figures/m5_eval_strips.png`.
+
+**Two corrections while running:**
+- **OSA-UCS:** its lattice has no neighbour pairs that differ only in lightness. Lightness steps are therefore taken between samples with the same j and g at consecutive lightness levels.
+- **Reach:** colours exactly on the gamut boundary come out at S slightly above 1 (rounding between colour libraries, interpolation of tables). Reach is therefore reported at S ≤ 1.001 and at S ≤ 1.02.
+
+### A. Slider purity and evenness (in MPCS's correlates)
+
+| | HSL | HSLuv | Okhsl | HCT | MPCS L (0,0,1) | MPCS H (1,0,0) | MPCS C (0,1,0) | MPCS (1,1,1) |
+|---|---|---|---|---|---|---|---|---|
+| H slider: lightness range around the circle | 31.4 | 10.2 | 8.6 | 9.8 | 0.0 | 0.0 | 0.0 | 0.0 |
+| H slider: colourfulness ratio min/max | 0.49 | 0.35 | 0.50 | 0.35 | 0.37 | 1.00 | 1.00 | 0.76 |
+| H slider: CV of step size | 0.36 | 0.49 | 0.17 | 0.31 | 0.34 | 0.06 | 0.06 | 0.08 |
+| S slider: hue drift (°) | 4.5 | 2.4 | 0.06 | 5.8 | 0.04 | 0.01 | 0.01 | 0.01 |
+| S slider: lightness range | 11.3 | 4.7 | 4.5 | 5.4 | 0.0 | 0.0 | 0.0 | 0.0 |
+| L slider: hue drift (°) | 5.5 | 0.5 | 0.02 | 1.4 | 0.00 | 0.00 | 0.00 | 0.00 |
+| L slider: CV of step size | 0.28 | 0.04 | 0.05 | 0.04 | 0.17 | 0.14 | 0.18 | 0.15 |
+| S = 1: c ratio across L 0.25–0.75 | 0.64 | 0.51 | 0.51 | 0.51 | 0.53 | 0.53 | 0.99 | 0.64 |
+
+All seven settings are in `evaluation.txt`.
+- **By construction, MPCS keeps perceived lightness constant along H and S, and hue constant along S and L.** This is the caveat stated in the protocol, not an independent result.
+- **The weights do what they are meant to:** the hue and chroma weights even the circle; the chroma weight evens S across lightness.
+- **Unexpected: the L slider's steps are less even in MPCS** (CV 0.14–0.18) than in HSLuv, HCT and Okhsl (0.04–0.05). See B3.
+
+### B. Human data not used to build MPCS
+
+**B1. Constant hue** (median RMS drift of each space's hue within a family, degrees):
+
+| | HSL | HSLuv | Okhsl | HCT | MPCS (all weights) |
+|---|---|---|---|---|---|
+| Hung & Berns | 8.1 | 6.1 | 3.8 | 5.9 | 3.8 |
+| Ebner & Fairchild | 3.7 | 3.6 | 2.9 | 4.3 | 2.9 |
+| Xiao (independent for all) | **2.8** | **2.9** | 3.5 | 3.5 | 3.6 |
+
+MPCS and Okhsl share OKLab's hue. They are best on the two sets OKLab's hue was derived from, and worse than HSL and HSLuv on the one independent set. **No advantage in hue constancy can be claimed.**
+
+**B2. Helmholtz–Kohlrausch** (L of a chromatic sample minus L of its matching grey, ×100; bias / RMS):
+
+| | HSL | HSLuv | Okhsl | HCT | MPCS |
+|---|---|---|---|---|---|
+| Fairchild & Pirrotta | −8.2 / 11.7 | −4.8 / 7.2 | −4.7 / 7.1 | −4.8 / 7.2 | **+1.1 / 4.2** |
+| Wyszecki 1967 | −9.3 / 13.0 | −5.2 / 5.5 | −5.2 / 5.6 | −5.2 / 5.5 | **−0.8 / 1.6** |
+| Sanders & Wyszecki | −9.5 / 12.7 | −4.9 / 6.0 | −4.5 / 5.2 | −4.9 / 6.0 | **+1.5 / 2.2** |
+
+**MPCS is the only space in which colours that look equally light get about the same L.** All the others make saturated colours too dark by about 5 units of L (HSL by 9). Caveat: the published H–K model may have been developed using some of these sets.
+
+**B3. Equal steps** (coefficient of variation):
+
+| | HSL | HSLuv | Okhsl | HCT | MPCS |
+|---|---|---|---|---|---|
+| Munsell value, steps in L | 0.31 | **0.03** | 0.04 | **0.03** | 0.20 |
+| OSA-UCS lightness, steps in L | 0.16 | 0.14 | 0.14 | 0.14 | 0.16 |
+
+- **MPCS's L is spaced like CAM16 lightness, which compresses the dark end relative to Munsell value.** A grey at L* 10 has J 8.4; at L* 50, J 39.6.
+- HSLuv and HCT use L*, which descends from Munsell (home advantage), and Okhsl uses a lightness toe designed to approximate L*.
+- **A remap fixes most of it.** If L is the L* of the grey with the same lightness ℓ, the Munsell value CV falls from 0.20 to 0.07 (checked, not yet adopted). The H–K correction is unaffected, because only the spacing of the slider changes.
+- Munsell chroma steps in S are not comparable between spaces whose S is relative to the gamut: Okhsl's CV is 6.4, through values far beyond S = 1. They are not used for conclusions.
+
+### C. Reach
+
+| | HSL | HSLuv | Okhsl | HCT | (0,0,1) | (1,0,1) | (0,1,1) | (1,1,1) | (1,0,0) | (1,1,0) | (0,1,0) |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| sRGB reachable (S ≤ 1.02) | 0.97* | 1.00 | 1.00 | 0.99 | 0.98 | 0.35 | 0.25 | 0.24 | 0.18 | 0.13 | 0.08 |
+| mean c at S = 1 / gamut | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 0.81 | 0.74 | 0.71 | 0.63 | 0.58 | 0.48 |
+
+\* HSL's 0.97 is an artefact of small differences between colour libraries.
+
+- **Reach falls steeply away from the lightness corner.** At the centre (1, 1, 1), 24 % of sRGB is reachable, but the mean colourfulness at S = 1 is still 71 % of the gamut's. What is lost is mostly the most colourful part of the strongest hues, as intended.
+- **The lightness corner misses part of the purest dark colours.** 22 % of the colours on the cube's edges need S above 1.02 (median 1.08, up to 1.28), mostly dark ones (median L 0.31). Two causes:
+  - the conservative handling below ℓ = 20 (M4-4)
+  - interpolation of the 1° table, which flattens the narrow peaks at the primaries
+
+  M4-4's check found them reachable because it computed the boundary exactly at each colour.
+
+### D. Mathematical quality
+
+- **Round trips:** MPCS is the most exact of all spaces, with hue error ≤ 0.004 as a colour difference and L ≤ 3 · 10⁻⁵.
+- **Continuity:** the largest steps between grid neighbours are smaller in MPCS than in the comparison spaces, except at the lightness corner (17.8 against about 20 along L).
+- **Grey axis:** exact in MPCS (c = 0). HCT's greys have colourfulness 1.0 in MPCS's correlates (partial adaptation in HCT).
+- **White: L = 1 is not white in MPCS.** At the lightness corner, S = 1 at L = 1 gives (0.94, 1.0, 0.92). Near-white tints keep some colourfulness up to ℓ = 100 (the H–K tip of M4-4). At the other settings it is (0.996, 0.998, 0.995), close but not exact.
+
+## Reading
+
+1. **The weights produce meaningful, distinct trade-offs.** Hue and chroma weight buy evenness with reach, as designed, and the edges of the triangle lie between their corners.
+2. **Where MPCS is clearly better, supported by human data:** colours that look equally light get the same L (Helmholtz–Kohlrausch). No other picker space does this.
+3. **Where it isn't:**
+   - Hue constancy is OKLab's, so no better than Okhsl, and worse than HSL and HSLuv on the only independent set.
+   - The L slider is spaced less evenly than in L*-based spaces.
+4. **Three fixes are proposed** (not adopted):
+   - **(a) L spacing:** L = the L* of the grey with the same lightness ℓ. The Munsell value CV falls from 0.20 to 0.07.
+   - **(b) White at L = 1:** colourfulness at S = 1 goes to 0 at ℓ = 100. Near-white tints with ℓ ≥ 99.5 become reachable only slightly below L = 1.
+   - **(c) Full reach at the primaries:** a finer table near the narrow peaks, or an interpolation that keeps them, and a less conservative dark range. Otherwise the purest dark colours stay up to 28 % short at the lightness corner.
