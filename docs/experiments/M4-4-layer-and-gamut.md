@@ -54,10 +54,42 @@ So with OKLab hue, even at full reach (lightness corner) the purest colours alon
 
 **A smaller effect:** a few very dark rays (ℓ 1–3, c < 6) re-enter the gamut, with either hue source. Negligible.
 
-## Decision needed
+## Decision: OKLab hue with the outer boundary (17 November 2026)
 
-Brief v2 promises full sRGB reach at the lightness corner, and the M4-2 decision takes hue from OKLab. The two conflict on the cube's edges. Options:
+**The user chose option 3:** OKLab hue, with S = 1 reaching the edge colours, and the output clipped to sRGB.
 
-1. **OKLab hue, accept the shortfall.** The edges are reachable only to about 88–92 % of their colourfulness. Pure blue and its ramp are slightly less saturated than sRGB allows.
-2. **CAM16 hue.** Full reach, but the hue drift of M4-2: median 4.2–5.7° against OKLab's 2.9–3.8°, worst in the blues.
-3. **OKLab hue with the outer boundary.** S = 1 reaches the edge colours. The thin wedges between first exit and edge are outside sRGB and are mapped back by gamut mapping (M6). Full reach and OKLab hue, but the picker box is no longer entirely inside sRGB.
+**First attempt, discarded.** Taking the largest colourfulness of any sRGB colour in each cell and its neighbours raised 82 % of the cells, by up to 29. That put 42 % of the box near full saturation outside sRGB. It is not used.
+
+**What the gap actually is.** On the rays where the first exit falls short of an edge colour, the colours in between lie outside sRGB by at most 0.0007 in one linear RGB channel. Clipping changes them by at most ΔE′ 0.08 in CAM16-UCS, where a just-noticeable difference is about 2.
+
+| Edge colour | Its c | First exit |
+|---|---|---|
+| pure blue | 71.2 | 64.0 |
+| dark blue (0, 0, 0.4) | 40.2 | 36.5 |
+| yellow | 61.9 | 54.1 |
+| red, green, magenta, cyan | | at the colour itself |
+
+So the ray of constant OKLab hue grazes the cube's surface near its edges; no colour is really missing.
+
+**Construction:**
+- The gamut table counts a colour as inside sRGB if every linear channel is ≥ −0.001 × its brightest channel and ≤ 1.001 (`in_srgb` in `perceptual.py`).
+- The tolerance is relative, because an absolute one admitted far too much near black: c_max rose to 105 there.
+- The grid is refined to steps of 0.1 below ℓ = 10 and above ℓ = 90.
+- The picker's output is clipped to sRGB.
+
+**Results** (`reach_check.txt`, `clip_check.txt`):
+- **Reach:** all 19,890 sampled sRGB colours with ℓ ≤ 100 are reachable, including the 2,000 on the cube's edges, so pure blue is reachable. Only the 0.01 % of sRGB lighter than white (near-white cyans) lies outside the box.
+- **Out of gamut at full reach** (200,000 random points of the box, S uniform):
+
+  | Lightness | Share outside sRGB | Change from clipping, ΔE′ (99th percentile / max) |
+  |---|---|---|
+  | 0–5 | 1.0 % | 5.0 / 9.5 |
+  | 5–20 | 0.3 % | 6.3 / 9.9 |
+  | 20–90 | 0.2 % | 0.16 / 0.27 |
+  | 90–100 | 0.9 % | 0.06 / 0.06 |
+
+  Also, 142 points (0.07 %) near black have no real colour (J < 0), from interpolation overshoot. Near black, 23 of 398 sampled rays re-enter the gamut beyond c_max.
+
+**Reading:**
+- From ℓ = 20 upward, the construction works as intended: everything reachable, and clipping invisible.
+- **Open, for M5:** below ℓ = 20, the gamut is too irregular for the table to capture fully. A small share of the box is clipped visibly, and a few points have no colour. The S = 1 surface in M5 must handle the dark range conservatively, for example by taking the smallest of the neighbouring cells instead of interpolating. That costs a little reach near black. This concerns mainly the lightness corner, since every other weight setting lowers and smooths the surface anyway.
