@@ -84,3 +84,36 @@ where r is the ratio of the weakest to the strongest colourfulness at S = 1 arou
 - At s_θ = 0.25 the evenness is still a little below target (0.41 against 0.45 at L = 0.4).
 - Sharp gamut features, such as the step between red and magenta, soften only gradually with rising weight.
 - **K_P,** the plateau's constant for the chroma weight, is still a first guess (0.5) and is not calibrated yet.
+
+## M5-3: calibrating the plateau of the chroma weight (17 November 2026)
+
+Scripts: `research/experiments/m5/calibrate_kp.py`, `lightness_strips.py`; output and figure `m5_lightness_strips.png` in `research/results/m5/`.
+
+**Measure:** consistency across lightness, r_ℓ = the smallest / largest colourfulness at S = 1 over ℓ ∈ [25, 75] at each hue (mean of log r_ℓ over hues).
+- To isolate the plateau, each setting (0, s, 1 − s) is compared with (s, 0, 1 − s), which has the same evenness across hue but no plateau.
+- **Target,** as for K: log r_ℓ = (1 − s) · log r_ℓ(without plateau).
+
+**First form,** P = P* · exp(K_P (1 − s) / s), scanned over 10 values of K_P from 0.05 to 3:
+- The best is K_P = 0.5 (RMS error 0.112), but the shape is wrong.
+- At s = 0.25 the plateau has no effect (r_ℓ 0.53 against a target of 0.62); at s = 0.75 it overshoots (0.94 against 0.86).
+- The form acts like a switch, not a dial, and no single K_P fixes that.
+
+**Adopted form, parameter-free:** log P = (1 − s) · log P_top + s · log P*.
+- P_top and P* are the largest and smallest colourfulness of the hue-evened surface over ℓ ∈ [25, 75].
+- The plateau moves from no effect (s = 0) to full effect (s = 1).
+- Result: r_ℓ = 0.58 / 0.75 / 0.91 against a target of 0.62 / 0.74 / 0.86, RMS error 0.052.
+- K_P is no longer needed. The earlier form remains available as `plateau="exp"`.
+
+**Lightness strips at S = 1** (colourfulness over L 0.25–0.75, ratio smallest/largest):
+
+| Weights | blue | orange |
+|---|---|---|
+| hue + lightness (0.5, 0, 0.5) | 25.0–45.3 (0.55) | 29.4–49.4 (0.59) |
+| chroma + lightness (0, 0.5, 0.5) | 25.0–35.8 (0.70) | 29.4–35.8 (0.82) |
+| hue (1, 0, 0) | 20.2–38.0 (0.53) | 20.2–38.0 (0.53) |
+| chroma (0, 1, 0) | 20.1–20.2 (0.99) | 20.1–20.2 (0.99) |
+
+**Reading:**
+- **With chroma weight, the colourfulness at S = 1 no longer peaks in the middle of the lightness range,** where the gamut is widest; it stays level.
+- At the chroma corner, S = 1 means the same colourfulness from L = 0.25 to 0.75 for every hue: an absolute colourfulness scale, at the price of a muted maximum.
+- Both calibrations are now done. The picker has no free constant left except K, which is calibrated.
