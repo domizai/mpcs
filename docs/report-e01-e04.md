@@ -1,6 +1,11 @@
-# Learning perceptual geometry from open data: results of E01–E04
+# MPCS: learning perceptual geometry from open data, and a picker space with adjustable priorities (E01–M5)
 
-Report, 17 November 2026, revised the same day after a correction (section 7). Summarises Milestone 3 (experiments E01–E03), the joint final test on Brown 1957, the suprathreshold gate (E04), and the base check M4-1. It explains why [brief v2](../BRIEF-v2.md) builds MPCS on CAM16. Details, tables and reproduction commands are in the result documents in [experiments/](experiments/). Every protocol was fixed before its run; deviations and post hoc analyses are marked as such.
+Report, 17 November 2026, revised the same day after a correction (section 10) and extended with Milestones 4 and 5.
+
+- **Part I** (sections 1–5): Milestone 3 (experiments E01–E03), the joint final test on Brown 1957 and the suprathreshold gate (E04). It explains why [brief v2](../BRIEF-v2.md) builds MPCS on CAM16.
+- **Part II** (sections 6–8): the perceptual layer (Milestone 4), the picker with its three weights, and its evaluation against HSL, HSLuv, Okhsl and HCT (Milestone 5).
+
+ Details, tables and reproduction commands are in the result documents in [experiments/](experiments/). Every protocol was fixed before its run; deviations and post hoc analyses are marked as such.
 
 ## 1. Question
 
@@ -26,6 +31,23 @@ The experiments tested this in three stages:
    - **No compression of distance is needed** at this scale.
    - **Threshold data give the wrong lightness scale** for equal steps. (E04)
 5. **The revised CAM16 (Hellwig & Fairchild 2022) is not accepted as the base.** With the uniform-space formulas of CAM16-UCS, it is worse than the original on the ellipsoids and on COMBVD. (M4-1)
+
+6. **The perceptual layer (M4).**
+   - **Lightness** is CAM16's plus the published Helmholtz–Kohlrausch correction, which removes most of a 4–6 unit underestimate of chromatic colours' lightness.
+   - **Colourfulness** is CAM16's.
+   - **Hue** is OKLab's (user's decision, after a fitted correction of CAM16 hue failed to transfer between data sets).
+   - **Inverse:** exact to 10⁻⁶.
+7. **The picker (M5).** H, S, L in [0, 1] and three weights. The weights shape the colourfulness at S = 1:
+   - hue and chroma weight even the hue circle
+   - the chroma weight makes S consistent across lightness
+   - the lightness corner gives full sRGB reach
+
+   Both controls are calibrated to act gradually across the triangle of weights.
+8. **The evaluation (M5-4, M5-5).**
+   - **Helmholtz–Kohlrausch:** MPCS is the only picker space tested in which colours that look equally light get about the same L. HSL, HSLuv, Okhsl and HCT make saturated colours 5–9 units too dark.
+   - **Hue constancy:** that of OKLab, with no advantage on the one independent data set.
+   - **Lightness slider:** after re-spacing to L*, it steps about as evenly as in L*-based spaces.
+   - **Mathematics:** round trips, grey axis, black and white are exact.
 
 **Conclusion:**
 - **CAM16 is the best available basis for what a picker needs:**
@@ -193,7 +215,75 @@ The reasons:
 - **Home advantage:** CAM16-UCS benefits from having been fitted to some of the test data (COMBVD, OSA).
 - **C2:** not met on Brown 1957, by any model.
 
-## 6. Limitations
+## 6. The perceptual layer (Milestone 4)
+
+**Lightness, colourfulness and hue** of any colour, at one reference viewing condition: D65, white 100 cd/m², adapting luminance 20 cd/m², average surround, full adaptation to the white.
+
+| Correlate | Definition | Evidence |
+|---|---|---|
+| Lightness ℓ | CAM16 J + f(h) · C^0.587 (Helmholtz–Kohlrausch, Hellwig, Stolitzka & Fairchild 2022, unchanged) | M4-3: on three classic lightness-match sets, CAM16 alone rates chromatic colours 4.4–5.8 units too dark; with the correction the bias is −0.3 to +1.5 |
+| Colourfulness c | CAM16 M | E02–E04 |
+| Hue θ | OKLab hue angle | M4-2 |
+
+**Hue (M4-2).**
+- **The data:** constant-hue data (Hung & Berns 1995, Ebner & Fairchild 1998, Xiao et al. 2011) show CAM16 hue drifting within one perceived hue by 3–5° on average. The largest drift is in the blues and along lightness: up to 16°, and 25° for unique yellow.
+- **The fitted correction did not transfer:** a smooth correction of CAM16 hue, fitted on two data sets and tested on the third, improved by only 0.7 ± 0.7°. That is the same pattern as E02 and E03.
+- **The decision:** by the user's decision, hue is taken from OKLab, which is better than CAM16's on all three sets. On two of them it has a home advantage, because its hue derives from IPT, which was fitted to them.
+
+**Full adaptation (M4-4).** With CAM16's default partial adaptation, sRGB greys have a small colourfulness, and OKLab hue is not monotone near grey. With full adaptation (D = 1), greys have colourfulness 0, and OKLab hue rises monotonically with CAM16 hue everywhere, so the inverse is unique. The H–K result is unchanged.
+
+**Gamut (M4-4).** A table of the largest colourfulness inside sRGB, per hue and lightness.
+- **The grazing rays:** along rays of constant OKLab hue, the gamut is not always star-shaped at the edges of the RGB cube. The ray grazes the cube's surface, and pure blue sits on a thin sliver beyond the first exit.
+- **The fix:** the table counts colours within a relative tolerance of 10⁻³ as inside, and the output is clipped. Clipping changes colours by at most ΔE′ 0.08 there, a twentieth of a just-noticeable difference.
+
+## 7. The picker (Milestone 5)
+
+**Coordinates:**
+- **H** maps to OKLab hue, with H = 0 at sRGB red (hue spacing still open).
+- **L** is the CIELAB L* of the grey with the same lightness ℓ, so the slider steps like L* (M5-5).
+- **S** scales colourfulness from the grey axis (S = 0) to a surface c₁(θ, ℓ) at S = 1.
+- **S is clamped to [0, 1]:** a colour a weight setting can't reach gets S = 1.
+
+**Weights:** inputs in [0, 1], normalised to sum 1, as barycentric coordinates on a triangle (hue, chroma, lightness). They shape c₁:
+1. **Evenness around the hue circle,** strength w_H + w_C: c₁ is the most colourful surface whose log colourfulness changes around the circle by at most k = K (1 − s) / s per degree, computed directly as a lower envelope. K = 0.004 per degree, calibrated so that the circle's evenness rises log-linearly with the strength (M5-2).
+2. **Consistency across lightness,** strength w_C: a plateau whose level moves log-linearly from no effect to the least colourful level of lightness 25–75 (M5-3). It needs no constant.
+
+**What the corners mean:**
+- **Lightness (0, 0, 1):** full sRGB reach, like HSLuv and Okhsl.
+- **Hue (1, 0, 0):** an evenly colourful hue circle at every lightness.
+- **Chroma (0, 1, 0):** an even circle, and the same S meaning the same colourfulness across lightness.
+
+**Construction details:**
+- a gamut table in 0.25° steps, with interpolation that keeps sRGB's narrow peaks at its primaries
+- colourfulness at S = 1 tapering to zero just below white, so that L = 1 is white
+- output clipped to sRGB
+
+## 8. Evaluation of the picker (M5-4, M5-5)
+
+Seven weight settings against HSL, HSLuv, Okhsl and HCT (via ColorAide), on the same grid. Details: [M5-4](experiments/M5-4-evaluation.md).
+
+| | HSL | HSLuv | Okhsl | HCT | MPCS |
+|---|---|---|---|---|---|
+| H–K: L(test) − L(grey), RMS, Fairchild & Pirrotta / Wyszecki 1967 / Sanders & Wyszecki | 11.7 / 13.0 / 12.7 | 7.2 / 5.5 / 6.0 | 7.1 / 5.6 / 5.2 | 7.2 / 5.5 / 6.0 | **3.8 / 1.4 / 2.1** |
+| Constant hue, Xiao (independent), median drift ° | **2.8** | 2.9 | 3.5 | 3.5 | 3.6 |
+| Munsell value steps, CV | 0.31 | **0.03** | 0.04 | **0.03** | 0.07 |
+| OSA-UCS lightness steps, CV | 0.16 | 0.14 | 0.14 | 0.14 | 0.14 |
+| Hue circle at S = 1, colourfulness ratio min/max | 0.49 | 0.35 | 0.50 | 0.35 | 0.36 (lightness corner) – 1.00 (hue corner) |
+| sRGB reachable | 1.00* | 1.00 | 1.00 | 0.99 | 1.00 (lightness corner) – 0.07 (chroma corner) |
+
+\* By construction; measured 0.97 because of small differences between colour libraries.
+
+**Reading:**
+- **The weights produce distinct, intended trade-offs:** evenness of the circle and consistency across lightness, bought with reach.
+- **Supported by human data:** MPCS's L gives colours that look equally light the same value. No other picker space tested does.
+- **Not supported:**
+  - an advantage in hue constancy (MPCS shares OKLab's hue with Okhsl)
+  - more even lightness steps than L*-based spaces, which have a home advantage on Munsell
+- **Costs:**
+  - At full reach, the hue strip follows sRGB's narrow peaks at the primaries: the largest step between hues 1° apart is ΔE′ 10.8, against 4.9 for HSLuv.
+  - Right at black (L < 0.11), 0.03 % of the box is clipped visibly.
+
+## 9. Limitations
 
 - **Data:**
   - The open colour-matching data come from three studies (1942–1971) with six individual observers, five of them in 3D, plus an average of 12.
@@ -203,9 +293,16 @@ The reasons:
 - **Observer:** all models work in CIE 1931 2° coordinates. Most suprathreshold data and Brown 1957 are 10°.
 - **Viewing conditions:** the studies differ in surround and adaptation. CAM16-UCS models this, the learnt fields do not. How the white is set matters for CAM16-UCS: by 0.05–0.09 on the training studies, by 0.2 on Brown 1957.
 - **Large differences:** COMBVD contains mostly small to medium differences, so whether colour space is Riemannian at large scales is untested.
+- **Picker:**
+  - one fixed viewing condition
+  - lightness-dependent hue drift remains (yellow, green, blue)
+  - hue spacing is not settled
+  - sharp steps at the primaries at full reach
+  - rare visible clipping at black
+  - sRGB is the only target gamut
 - **Statistics:** several comparisons are not significant. Where criteria were missed or post hoc analyses added, this is stated in the result documents.
 
-## 7. Correction of 17 November 2026
+## 10. Correction of 17 November 2026
 
 **The error.** Until 17 November, every CAM16-UCS result was computed with the tristimulus values 100 times too large. colour-science's `XYZ_to_CAM16UCS` takes values on a 0–1 scale and multiplies by 100 itself; our wrapper passed values already on a 0–100 scale. Ratios to the white were right, but CAM16's cone compression depends on absolute level.
 
@@ -219,7 +316,7 @@ The reasons:
 - **E04:** CAM16-UCS's equal steps are much better than first reported.
 - **Still holds:** CAM16 as the base of brief v2, with a revised rationale (section 5).
 
-## 8. Decisions along the way
+## 11. Decisions along the way
 
 All recorded in the protocols before the runs they affected:
 
@@ -234,14 +331,20 @@ All recorded in the protocols before the runs they affected:
 | 15 Nov 2026 | E04 protocol (gate) | [E04-suprathreshold-gate.md](experiments/E04-suprathreshold-gate.md) |
 | 16 Nov 2026 | Brief v2 approved | [BRIEF-v2.md](../BRIEF-v2.md) |
 | 17 Nov 2026 | M4-1 protocol; scale error found and corrected | [M4-1-base-check.md](experiments/M4-1-base-check.md) |
+| 17 Nov 2026 | M4-2: hue correction not adopted; hue from OKLab (user) | [M4-2-hue-correction.md](experiments/M4-2-hue-correction.md) |
+| 17 Nov 2026 | M4-3: published H–K lightness adopted unchanged (user) | [M4-3-hk-lightness.md](experiments/M4-3-hk-lightness.md) |
+| 17 Nov 2026 | M4-4: full adaptation; OKLab hue with the outer gamut boundary and clipping (user) | [M4-4-layer-and-gamut.md](experiments/M4-4-layer-and-gamut.md) |
+| 17 Nov 2026 | M5: calibration of K and the plateau; evaluation protocol; ColorAide as research dependency | [M5-1](experiments/M5-1-picker-prototype.md), [M5-4](experiments/M5-4-evaluation.md) |
+| 17 Nov 2026 | M5-5: L spaced like L*, white at L = 1, full reach at the primaries (user) | [M5-4](experiments/M5-4-evaluation.md) |
+| 17 Nov 2026 | sRGB only; S clamped to [0, 1] (user) | [BRIEF-v2.md](../BRIEF-v2.md) |
 
-## 9. Result documents
+## 12. Result documents
 
-[E01](experiments/E01-results.md) · [E01b](experiments/E01b-results.md) · [E02](experiments/E02-results.md) · [E03 and final test](experiments/E03-results.md) · [E04](experiments/E04-results.md) · [M4-1](experiments/M4-1-base-check.md)
+[E01](experiments/E01-results.md) · [E01b](experiments/E01b-results.md) · [E02](experiments/E02-results.md) · [E03 and final test](experiments/E03-results.md) · [E04](experiments/E04-results.md) · [M4-1](experiments/M4-1-base-check.md) · [M4-2](experiments/M4-2-hue-correction.md) · [M4-3](experiments/M4-3-hk-lightness.md) · [M4-4](experiments/M4-4-layer-and-gamut.md) · [M5-1 to M5-3](experiments/M5-1-picker-prototype.md) · [M5-4 and M5-5](experiments/M5-4-evaluation.md)
 
 Each has a section "Corrected results (17 November 2026)" where the correction changed it.
 
-## 10. References
+## 13. References
 
 - **E01 data:** Hong et al. (2026). Data on OSF, project k27js.
 - **Colour-matching studies:**
@@ -254,5 +357,15 @@ Each has a section "Corrected results (17 November 2026)" where the correction c
 - **STRESS and its F-test:** García, P. A., Huertas, R., Melgosa, M. & Cui, G. (2007). *JOSA A* 24(7), 1823–1829.
 - **Revised CAM16 and the Helmholtz–Kohlrausch extension:** Hellwig, L. & Fairchild, M. D. (2022); Hellwig, L., Stolitzka, D. & Fairchild, M. D. (2022). *Color Res. Appl.* Implementation: [colour-science](https://colour.readthedocs.io/en/latest/_modules/colour/appearance/hellwig2022.html).
 - **colour-science domain-range scale** (the source of the error): [CAM16-UCS module](https://colour.readthedocs.io/en/latest/_modules/colour/models/cam16_ucs.html).
+- **Constant hue and unique hues:**
+  - Hung, P.-C. & Berns, R. S. (1995). *Color Res. Appl.* 20(5), 285–295.
+  - Ebner, F. & Fairchild, M. D. (1998). Finding constant hue surfaces in color space. *Proc. SPIE* 3300, 107–117.
+  - Xiao, K., Wuerger, S., Fu, C. & Karatzas, D. (2011). *Color Res. Appl.* 36(5), 316–323.
+- **Helmholtz–Kohlrausch matches:**
+  - Fairchild, M. D. & Pirrotta, E. (1991). *Color Res. Appl.* 16(6), 385–393.
+  - Wyszecki, G. (1967) and Sanders, C. L. & Wyszecki, G. (1964), as tabulated in Wyszecki & Stiles (1982), *Color Science*, 2nd ed.
+  - Zhang, S. et al. (2023). *Micromachines* 14(10), 1850.
+- **OKLab and IPT:** [Ottosson, A perceptual color space for image processing](https://dcmpx.remotevs.com/io/github/bottosson/SL/posts/oklab); [Ebner & Fairchild, IPT (CIC 1998)](https://library.imaging.org/cic/articles/6/1/art00003).
+- **Comparison spaces** (HSLuv, Okhsl, HCT): implementations from [ColorAide](https://www.github.com/facelessuser/coloraide); [Ottosson, Okhsv and Okhsl](https://bottosson.github.io/posts/colorpicker/).
 - **Non-Riemannian colour space:** Bujack, R. et al. (2022). *PNAS* 119, e2119753119.
 - **Lineage of CIELAB:** [Springer Encyclopedia of Color Science and Technology](https://link.springer.com/referenceworkentry/10.1007/978-1-4419-8071-7_11).

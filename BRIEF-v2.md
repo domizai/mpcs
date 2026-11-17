@@ -217,3 +217,6 @@ The evidence behind this brief, and why it builds on CAM16, is summarised in the
   - **White:** c₁ tapers to zero over the last 0.5 units of ℓ, so L = 1 is white.
   - **Gamut table and reach:** a 0.25° table with peak-keeping interpolation, giving full sRGB reach at the lightness corner except near-white tints.
   - **Evaluation:** MPCS is the only picker space tested in which colours that look equally light get the same L. Its hue constancy is OKLab's, with no advantage on independent data.
+- **17 November 2026 (user decisions):**
+  - sRGB is the only target gamut for now; Display P3 is dropped from M6.
+  - S is clamped to [0, 1], both as input to the picker and when converting colours into it. Colours a weight setting can't reach therefore get S = 1, i.e. the most colourful reachable colour at their hue and lightness.
