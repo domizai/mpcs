@@ -220,3 +220,7 @@ The evidence behind this brief, and why it builds on CAM16, is summarised in the
 - **17 November 2026 (user decisions):**
   - sRGB is the only target gamut for now; Display P3 is dropped from M6.
   - S is clamped to [0, 1], both as input to the picker and when converting colours into it. Colours a weight setting can't reach therefore get S = 1, i.e. the most colourful reachable colour at their hue and lightness.
+- **17 November 2026 (M5-6):**
+  - **Hue spacing (user decision):** H follows the Munsell hue pages (equal-appearing hue steps), with H = 0 at 5R.
+  - **The lightness weight** keeps its mechanism, and its meaning is "lightness first": every lightness keeps its whole colour range, as in HSLuv and Okhsl.
+  - Both open questions of section 5 are settled ([M5-6](docs/experiments/M5-6-hue-spacing.md)).

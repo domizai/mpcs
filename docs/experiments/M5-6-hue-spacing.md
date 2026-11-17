@@ -1,6 +1,6 @@
 # M5-6: hue spacing and the role of the lightness weight
 
-Draft for decision, 17 November 2026. Script: `research/experiments/m5/hue_spacing.py`; output `research/results/m5/hue_spacing.txt`, figure `figures/m5_hue_spacing.png`.
+17 November 2026; decided the same day. Script: `research/experiments/m5/hue_spacing.py`; output `research/results/m5/hue_spacing.txt`, figure `figures/m5_hue_spacing.png`.
 
 ## Hue spacing
 
@@ -48,3 +48,10 @@ In OKLab angle, Xiao's unique hues lie at red 13.7°, yellow 83.1°, green 162.1
 - **Hue spacing can't be its role,** because spacing costs nothing and needs no trade-off.
 - **H–K strictness can't be its role either,** because the correction costs no reach in sRGB, so it is always on (M4-3).
 - **A real alternative:** a third control, the lightness weight trading the L slider's colourfulness consistency against reach (as the chroma weight's plateau does). But it would compete with the chroma weight for the same effect, and it would take full reach away from the lightness corner, which the user wanted.
+
+## Decisions (17 November 2026)
+
+- **Hue spacing: (c) Munsell hue,** the user's choice.
+  - H follows the 40 Munsell hue pages, linear in OKLab hue angle between them; H = 0 is 5R (OKLab 21.8°), and sRGB red lies at H = 0.026.
+  - The knots are stored in `research/results/m5/hue_spacing_munsell.json`: 40 angles, written by `hue_spacing.py`. The picker reads them (`hue_spacing="munsell"`, the default) and round-trips H exactly (error 10⁻¹⁶). 144 tests pass.
+- **The lightness weight:** the mechanism stays, with the meaning proposed above: lightness first, every lightness keeps its whole colour range. The user raised no objection.

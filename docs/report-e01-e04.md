@@ -239,7 +239,7 @@ The reasons:
 ## 7. The picker (Milestone 5)
 
 **Coordinates:**
-- **H** maps to OKLab hue, with H = 0 at sRGB red (hue spacing still open).
+- **H** maps to OKLab hue, spaced like the Munsell hue circle (equal-appearing hue steps, H = 0 at 5R; M5-6).
 - **L** is the CIELAB L* of the grey with the same lightness ℓ, so the slider steps like L* (M5-5).
 - **S** scales colourfulness from the grey axis (S = 0) to a surface c₁(θ, ℓ) at S = 1.
 - **S is clamped to [0, 1]:** a colour a weight setting can't reach gets S = 1.
@@ -249,7 +249,7 @@ The reasons:
 2. **Consistency across lightness,** strength w_C: a plateau whose level moves log-linearly from no effect to the least colourful level of lightness 25–75 (M5-3). It needs no constant.
 
 **What the corners mean:**
-- **Lightness (0, 0, 1):** full sRGB reach, like HSLuv and Okhsl.
+- **Lightness (0, 0, 1):** "lightness first": every lightness keeps its whole colour range, with full sRGB reach, like HSLuv and Okhsl.
 - **Hue (1, 0, 0):** an evenly colourful hue circle at every lightness.
 - **Chroma (0, 1, 0):** an even circle, and the same S meaning the same colourfulness across lightness.
 
@@ -296,7 +296,6 @@ Seven weight settings against HSL, HSLuv, Okhsl and HCT (via ColorAide), on the 
 - **Picker:**
   - one fixed viewing condition
   - lightness-dependent hue drift remains (yellow, green, blue)
-  - hue spacing is not settled
   - sharp steps at the primaries at full reach
   - rare visible clipping at black
   - sRGB is the only target gamut
@@ -337,10 +336,11 @@ All recorded in the protocols before the runs they affected:
 | 17 Nov 2026 | M5: calibration of K and the plateau; evaluation protocol; ColorAide as research dependency | [M5-1](experiments/M5-1-picker-prototype.md), [M5-4](experiments/M5-4-evaluation.md) |
 | 17 Nov 2026 | M5-5: L spaced like L*, white at L = 1, full reach at the primaries (user) | [M5-4](experiments/M5-4-evaluation.md) |
 | 17 Nov 2026 | sRGB only; S clamped to [0, 1] (user) | [BRIEF-v2.md](../BRIEF-v2.md) |
+| 17 Nov 2026 | M5-6: Munsell hue spacing (user); lightness weight's meaning "lightness first" | [M5-6-hue-spacing.md](experiments/M5-6-hue-spacing.md) |
 
 ## 12. Result documents
 
-[E01](experiments/E01-results.md) · [E01b](experiments/E01b-results.md) · [E02](experiments/E02-results.md) · [E03 and final test](experiments/E03-results.md) · [E04](experiments/E04-results.md) · [M4-1](experiments/M4-1-base-check.md) · [M4-2](experiments/M4-2-hue-correction.md) · [M4-3](experiments/M4-3-hk-lightness.md) · [M4-4](experiments/M4-4-layer-and-gamut.md) · [M5-1 to M5-3](experiments/M5-1-picker-prototype.md) · [M5-4 and M5-5](experiments/M5-4-evaluation.md)
+[E01](experiments/E01-results.md) · [E01b](experiments/E01b-results.md) · [E02](experiments/E02-results.md) · [E03 and final test](experiments/E03-results.md) · [E04](experiments/E04-results.md) · [M4-1](experiments/M4-1-base-check.md) · [M4-2](experiments/M4-2-hue-correction.md) · [M4-3](experiments/M4-3-hk-lightness.md) · [M4-4](experiments/M4-4-layer-and-gamut.md) · [M5-1 to M5-3](experiments/M5-1-picker-prototype.md) · [M5-4 and M5-5](experiments/M5-4-evaluation.md) · [M5-6](experiments/M5-6-hue-spacing.md)
 
 Each has a section "Corrected results (17 November 2026)" where the correction changed it.
 
