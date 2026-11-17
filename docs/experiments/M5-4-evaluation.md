@@ -153,3 +153,45 @@ MPCS and Okhsl share OKLab's hue. They are best on the two sets OKLab's hue was 
    - **(a) L spacing:** L = the L* of the grey with the same lightness ℓ. The Munsell value CV falls from 0.20 to 0.07.
    - **(b) White at L = 1:** colourfulness at S = 1 goes to 0 at ℓ = 100. Near-white tints with ℓ ≥ 99.5 become reachable only slightly below L = 1.
    - **(c) Full reach at the primaries:** a finer table near the narrow peaks, or an interpolation that keeps them, and a less conservative dark range. Otherwise the purest dark colours stay up to 28 % short at the lightness corner.
+
+## M5-5: the three fixes (17 November 2026)
+
+Adopted at the user's request, all as defaults of `Picker`. Scripts: `research/experiments/m5/gamut_fine.py` (finer table), `fix_check.py` (checks before and after). The evaluation was rerun; the earlier results are kept as `evaluation_before_fixes.txt` and `.json`. 143 tests pass.
+
+**(a) L spacing.** L is the CIELAB L* of the grey that has the same lightness ℓ: ℓ = f_L(L), with f_L the lightness of a grey at L* = 100 L. Brief v2 had planned such a monotone f_L; until now it was the identity. The Helmholtz–Kohlrausch correction is unaffected, because only the slider's spacing changes.
+
+**(b) White at L = 1.** The colourfulness at S = 1 goes to zero over the last 0.5 units of ℓ below white (smoothstep). Near-white tints with ℓ ≥ 99.5 then lie slightly below L = 1; colours lighter than white were already outside the box.
+
+**(c) Full reach at the primaries:**
+- A finer gamut table: θ in 0.25° steps; ℓ in steps of 0.1 below 20, 0.5 up to 90, 0.05 above. That is 1,440 × 541 cells, built in 40 s.
+- **Peak-keeping interpolation:** each hue cell takes the larger of itself and its neighbour before linear interpolation. sRGB's narrow peaks at its primaries are no longer flattened, and c₁ stays continuous. A first version, taking the maximum during interpolation, made c₁ jump at cell boundaries and was discarded.
+- **No conservative dark range any more.** For the rare points near black with no real colour, the picker halves the colourfulness until there is one, instead of showing black.
+
+**Checks** (lightness corner (0, 0, 1); `fix_check.txt`):
+
+| | before | after |
+|---|---|---|
+| sRGB reachable (S ≤ 1.02) | 97.6 % | 99.3 % |
+| cube-edge colours reachable, below L = 0.99 | 78.9 % | 100.0 % |
+| largest change from clipping, ℓ ≥ 20 | ΔE′ 0.16 | 0.21 |
+| visible clipping (ΔE′ > 2) | – | 0.03 % of the box, all at L < 0.11 |
+| L = 1 with S = 1 | (0.94, 1.0, 0.92) | white |
+
+**Evaluation after the fixes** (MPCS columns; comparison spaces unchanged):
+
+| Measure | before | after | HSLuv / HCT |
+|---|---|---|---|
+| Munsell value: CV of L step | 0.20 | **0.067** | 0.026 |
+| OSA-UCS lightness: CV of L step | 0.16 | **0.142** | 0.143 |
+| L slider: CV of step size | 0.14–0.18 | 0.045–0.13 | 0.04 |
+| H–K, Fairchild & Pirrotta (bias / RMS) | +1.1 / 4.2 | +0.7 / 3.8 | −4.8 / 7.2 |
+| Reach, lightness corner (S ≤ 1.02) | 0.98 | 0.998 | 1.00 |
+| Mean c at S = 1 relative to the gamut, centre (1, 1, 1) | 0.71 | 0.71 | 1.00 |
+| Largest step between hue neighbours, lightness corner | 5.2 | **10.8** | 4.9 (HSLuv) |
+
+The reach measure itself was corrected along the way: "mean c at S = 1 relative to the gamut" now divides by the raw gamut table, not by a picker's S = 1 surface. The latter goes to zero at white and gave HSL a meaningless value.
+
+**Reading:**
+- **(a) brings MPCS's lightness slider close to the L*-based spaces:** level on OSA-UCS, and 0.067 against 0.026 on Munsell value, where L* has a home advantage. The H–K advantage stays.
+- **(b) and (c) work as intended:** white at the top, full reach of sRGB at the lightness corner except near-white tints, and clipping invisible above ℓ = 20.
+- **A cost of (c):** at the lightness corner, the hue strip follows sRGB's narrow peaks at the primaries. The largest change between neighbouring hues (1° apart) doubles to ΔE′ 10.8, a sharp step at the primaries. Any weight on hue or chroma smooths it away.

@@ -210,3 +210,10 @@ The evidence behind this brief, and why it builds on CAM16, is summarised in the
 - **17 November 2026 (M4-4):**
   - CAM16 is used with full adaptation to the white (D = 1), so that sRGB greys have zero colourfulness, and OKLab hue is monotone in CAM16 hue down to the grey axis.
   - By the user's decision, S = 1 at full reach uses the outer gamut boundary with OKLab hue: all sRGB colours are reachable, and the output is clipped to sRGB. Clipping is invisible above lightness 20. Below it, the S = 1 surface must be built conservatively in M5 ([M4-4](docs/experiments/M4-4-layer-and-gamut.md)).
+- **17 November 2026 (M5):**
+  - **Picker layer prototyped and evaluated** ([M5-1](docs/experiments/M5-1-picker-prototype.md), [M5-4](docs/experiments/M5-4-evaluation.md)).
+  - **Calibration:** K = 0.004 per degree. The plateau is log-linear between the largest and smallest level, with no constant.
+  - **Lightness scale:** ℓ = f_L(L), with L the CIELAB L* of the grey of equal lightness ℓ.
+  - **White:** c₁ tapers to zero over the last 0.5 units of ℓ, so L = 1 is white.
+  - **Gamut table and reach:** a 0.25° table with peak-keeping interpolation, giving full sRGB reach at the lightness corner except near-white tints.
+  - **Evaluation:** MPCS is the only picker space tested in which colours that look equally light get the same L. Its hue constancy is OKLab's, with no advantage on independent data.
