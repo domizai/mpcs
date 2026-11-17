@@ -176,6 +176,8 @@ Changed:
 
 ## 11. What carries over from version 1
 
+The evidence behind this brief, and why it builds on CAM16, is summarised in the [report on E01–E04](docs/report-e01-e04.md).
+
 - **Data pipeline and register:** loaders, provenance, licence analysis.
 - **Evaluation bench:**
   - ellipsoid measures, noise floors, leave-one-study-out
