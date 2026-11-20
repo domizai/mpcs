@@ -100,6 +100,8 @@ Without a counterweight, both are met perfectly by a space of greys. So the surf
 | Colourfulness even across hue (k_θ) | s_θ = w_H + w_C = 1 − w_L | every hue equally colourful at the same S and L | each hue reaches its gamut edge |
 | Consistency across lightness (P) | s_ℓ = w_C | S = 1 is one colourfulness level over the widest lightness range | no plateau |
 
+*Superseded by M5-8 (20 November 2026): the weights now name the quantities being worked with; see the amendments.*
+
 **What the corners mean:**
 - **Lightness corner, (0, 0, 1):** full reach. L is perceived lightness and every hue keeps its whole range at every lightness: HSLuv's idea, with corrected hue and Helmholtz–Kohlrausch lightness.
 - **Hue corner, (1, 0, 0):** an evenly colourful hue circle at every lightness. S is relative to that lightness's even level.
@@ -224,3 +226,5 @@ The evidence behind this brief, and why it builds on CAM16, is summarised in the
   - **Hue spacing (user decision):** H follows the Munsell hue pages (equal-appearing hue steps), with H = 0 at 5R.
   - **The lightness weight** keeps its mechanism, and its meaning is "lightness first": every lightness keeps its whole colour range, as in HSLuv and Okhsl.
   - Both open questions of section 5 are settled ([M5-6](docs/experiments/M5-6-hue-spacing.md)).
+- **20 November 2026 (M5-7, user decision):** the Helmholtz–Kohlrausch increment fades out below CAM16 J₀ = 30: ℓ = J + g(J/J₀) · f(h) · C^0.587, with g smoothstep. Below the darkest test colour in the four H–K data sets (J 21) the formula was an untested extrapolation that made dark saturated colours far too dark: at L = 0.1, the rim of the lightness corner had mean L* 3.2 against the grey's 10; it now has 8.2. J₀ was first set to 21, then raised to 30 by the user after a sweep. The whole increment is also scaled by a strength of 0.87, the mean of the best fits to the three classic sets (post hoc; the user judged no correction to look most uniform on their display, against the data). Together: Fairchild & Pirrotta RMS 4.17 → 4.30, Wyszecki 1967 1.58 → 1.75, Sanders & Wyszecki 2.28 → 1.56. The M5-4 rerun showed a cost of the fade: Munsell value CV 0.067 → 0.120. The user kept J₀ = 30 ([M5-7](docs/experiments/M5-7-hk-dark-fade.md)).
+- **20 November 2026 (M5-8, user decision): weights name the quantities you work with.** The hue weight keeps S comparable as H moves, the lightness weight as L moves, and the chroma weight keeps the range of S. Strengths, with normalised weights: s_θ = w_H / max(w_H + w_C, w_L), s_ℓ = w_L / max(w_L + w_C, w_H). Evenness across lightness is per hue. Corners: (0, 1, 0) full range (the old lightness corner), (1, 0, 0) even hue circle (unchanged), (0, 0, 1) S comparable along L for each hue (new), (1, 0, 1) even across hue and lightness (the old chroma corner). This replaces the M5-6 meaning of the lightness weight ([M5-8](docs/experiments/M5-8-weight-mapping.md)).

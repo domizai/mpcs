@@ -195,3 +195,43 @@ The reach measure itself was corrected along the way: "mean c at S = 1 relative 
 - **(a) brings MPCS's lightness slider close to the L*-based spaces:** level on OSA-UCS, and 0.067 against 0.026 on Munsell value, where L* has a home advantage. The H–K advantage stays.
 - **(b) and (c) work as intended:** white at the top, full reach of sRGB at the lightness corner except near-white tints, and clipping invisible above ℓ = 20.
 - **A cost of (c):** at the lightness corner, the hue strip follows sRGB's narrow peaks at the primaries. The largest change between neighbouring hues (1° apart) doubles to ΔE′ 10.8, a sharp step at the primaries. Any weight on hue or chroma smooths it away.
+
+## Rerun (20 November 2026)
+
+Same script and protocol (`evaluate.py`; outputs `evaluation.txt`, `evaluation.json`). The previous results are superseded. Since 17 November the following changed:
+- Munsell hue spacing (M5-6)
+- HCT's chroma limit interpolated bilinearly (adapter fix)
+- out-of-gamut colours reduced in colourfulness at constant hue and lightness instead of clipped per channel
+- the H–K correction faded below J₀ = 30 and scaled by 0.87 (M5-7)
+
+Section A measures every space in MPCS's own correlates. The changed lightness ℓ therefore also moves the other spaces' numbers in A.
+
+**Changes, with their cause** (MPCS lightness corner unless stated; causes checked by switching the fade and the strength separately, `L` measures only):
+
+| Measure | before | now | Cause |
+|---|---|---|---|
+| H–K, RMS: Fairchild & Pirrotta / Wyszecki 1967 / Sanders & Wyszecki | 3.8 / 1.4 / 2.1 | 4.2 / 1.7 / 1.4 | strength and fade (M5-7); HSLuv, Okhsl, HCT unchanged at 5.2–7.2 |
+| Munsell value: CV of L step (all corners) | 0.067 | **0.120** | the fade: 0.135 with the fade alone, 0.060 with the strength alone |
+| OSA-UCS lightness: CV of L step | 0.142 | 0.156 | the fade (0.159 alone) |
+| L slider: CV of step size, CAM16-UCS | 0.045–0.126 | 0.084–0.157 | not attributed; the fade is the likely cause |
+| Hue circle at S = 1: CV of hue step, hue and chroma corners | 0.057 | 0.40 | Munsell hue spacing (M5-6 predicted 0.39) |
+| Munsell chroma: CV of S step, hue corner | 1.03 | 0.80 | not attributed |
+| S = 1, colourfulness ratio across L 0.25–0.75, chroma corner | 0.79 | 0.86 | not attributed |
+| Reach, mean c at S = 1 relative to the gamut, balanced | 0.71 | 0.74 | weaker H–K correction |
+| Reach, cube edges, HCT | 0.85 | 0.78 | HCT adapter fix |
+| Round trip, max \|ΔS\| where c > 5 | 0.0003 | 0.027 | 4 of 85'000 grid points, all at the blue primary (θ 264°, S = 0.9), where the peak-keeping hue interpolation sets S = 1 slightly beyond sRGB |
+| Largest step between hue neighbours, hue corner | 0.5 | 1.2 | Munsell hue spacing (kinks at its knots) |
+
+**Munsell value steps by value** (mean L step between adjacent values at fixed hue and chroma):
+
+| Steps | 1→2 | 2→3 | 3→4 | 4→5 | 5→9 |
+|---|---|---|---|---|---|
+| published H–K | 0.078 | 0.089 | 0.092 | 0.094 | 0.094–0.095 |
+| now | 0.120 | 0.124 | 0.106 | 0.095 | 0.094–0.096 |
+
+**Munsell value CV by J₀** (strength 0.87): 0.060 with no fade, 0.054 at J₀ 10, 0.071 at 15, 0.106 at 21, 0.120 at 30.
+
+**Reading:**
+- **The H–K advantage remains.** RMS 1.4–4.2 against 5.2–7.2 for HSLuv, Okhsl and HCT.
+- **The fade costs evenness of the L slider for dark chromatic colours.** As the increment fades in over J 0–30, it stretches the lightness steps of chromatic chips. Below Munsell value 4 they become about 30 % larger than in the mid range. The published formula erred the other way, by up to 17 %.
+- **This yardstick is biased on this question.** Munsell value of chromatic chips is defined from their luminance, so it favours by construction an H–K increment that doesn't change with lightness. It is still the only data set in the pool with dark chromatic colours.

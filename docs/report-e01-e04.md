@@ -33,14 +33,14 @@ The experiments tested this in three stages:
 5. **The revised CAM16 (Hellwig & Fairchild 2022) is not accepted as the base.** With the uniform-space formulas of CAM16-UCS, it is worse than the original on the ellipsoids and on COMBVD. (M4-1)
 
 6. **The perceptual layer (M4).**
-   - **Lightness** is CAM16's plus the published Helmholtz–Kohlrausch correction, which removes most of a 4–6 unit underestimate of chromatic colours' lightness.
+   - **Lightness** is CAM16's plus the published Helmholtz–Kohlrausch correction, which removes most of a 4–6 unit underestimate of chromatic colours' lightness. Below CAM16 J 30 the correction fades out, because below its data (J 21) it made dark saturated colours far too dark. It is also scaled by 0.87, the mean of its best fits to the three classic sets (M5-7).
    - **Colourfulness** is CAM16's.
    - **Hue** is OKLab's (user's decision, after a fitted correction of CAM16 hue failed to transfer between data sets).
    - **Inverse:** exact to 10⁻⁶.
-7. **The picker (M5).** H, S, L in [0, 1] and three weights. The weights shape the colourfulness at S = 1:
-   - hue and chroma weight even the hue circle
-   - the chroma weight makes S consistent across lightness
-   - the lightness corner gives full sRGB reach
+7. **The picker (M5).** H, S, L in [0, 1] and three weights, which name the quantities you work with (M5-8):
+   - the hue weight keeps S comparable as H moves
+   - the lightness weight keeps S comparable as L moves
+   - the chroma weight keeps the range of S; at (0, 1, 0) all of sRGB is reachable
 
    Both controls are calibrated to act gradually across the triangle of weights.
 8. **The evaluation (M5-4, M5-5).**
@@ -221,7 +221,7 @@ The reasons:
 
 | Correlate | Definition | Evidence |
 |---|---|---|
-| Lightness ℓ | CAM16 J + f(h) · C^0.587 (Helmholtz–Kohlrausch, Hellwig, Stolitzka & Fairchild 2022, unchanged) | M4-3: on three classic lightness-match sets, CAM16 alone rates chromatic colours 4.4–5.8 units too dark; with the correction the bias is −0.3 to +1.5 |
+| Lightness ℓ | CAM16 J + 0.87 · g(J/30) · f(h) · C^0.587 (Helmholtz–Kohlrausch, Hellwig, Stolitzka & Fairchild 2022, scaled by 0.87; g fades it out below J 30, M5-7) | M4-3: on three classic lightness-match sets, CAM16 alone rates chromatic colours 4.4–5.8 units too dark; with the published correction the bias is −0.3 to +1.5; as used now, −1.0 to +0.7 (RMS 1.56–4.30) |
 | Colourfulness c | CAM16 M | E02–E04 |
 | Hue θ | OKLab hue angle | M4-2 |
 
@@ -244,14 +244,19 @@ The reasons:
 - **S** scales colourfulness from the grey axis (S = 0) to a surface c₁(θ, ℓ) at S = 1.
 - **S is clamped to [0, 1]:** a colour a weight setting can't reach gets S = 1.
 
-**Weights:** inputs in [0, 1], normalised to sum 1, as barycentric coordinates on a triangle (hue, chroma, lightness). They shape c₁:
-1. **Evenness around the hue circle,** strength w_H + w_C: c₁ is the most colourful surface whose log colourfulness changes around the circle by at most k = K (1 − s) / s per degree, computed directly as a lower envelope. K = 0.004 per degree, calibrated so that the circle's evenness rises log-linearly with the strength (M5-2).
-2. **Consistency across lightness,** strength w_C: a plateau whose level moves log-linearly from no effect to the least colourful level of lightness 25–75 (M5-3). It needs no constant.
+**Weights:** inputs in [0, 1], normalised to sum 1, as barycentric coordinates on a triangle (hue, chroma, lightness). Each weight names a quantity you work with, and each evenness is traded against the chroma weight (M5-8): s_θ = w_H / max(w_H + w_C, w_L) and s_ℓ = w_L / max(w_L + w_C, w_H). They shape c₁:
+1. **Evenness around the hue circle,** strength s_θ: c₁ is the most colourful surface whose log colourfulness changes around the circle by at most k = K (1 − s) / s per degree, computed directly as a lower envelope. K = 0.004 per degree, calibrated so that the circle's evenness rises log-linearly with the strength (M5-2).
+2. **Consistency across lightness,** strength s_ℓ: for each hue, a plateau whose level moves log-linearly from no effect to that hue's least colourful level over lightness 25–75 (M5-3, per hue since M5-8). It needs no constant.
 
-**What the corners mean:**
-- **Lightness (0, 0, 1):** "lightness first": every lightness keeps its whole colour range, with full sRGB reach, like HSLuv and Okhsl.
-- **Hue (1, 0, 0):** an evenly colourful hue circle at every lightness.
-- **Chroma (0, 1, 0):** an even circle, and the same S meaning the same colourfulness across lightness.
+**What the weights are for:**
+
+| Task | Weights | Result |
+|---|---|---|
+| Fixed hue, change saturation | (0, 1, 0) | full range: every hue reaches its gamut edge at every lightness, like HSLuv and Okhsl |
+| Rotate hue at fixed S and L | (1, 0, 0) | an evenly colourful hue circle at every lightness |
+| Lightness ramp of one hue | (0, 0, 1) | S means the same colourfulness along L for that hue; hues keep their own levels |
+| Hue and lightness move (multi-hue scales) | (1, 0, 1) | the same S means the same colourfulness everywhere, as far as the gamut allows |
+| Disc at fixed L | (1, 1, 0) | half-way between an even circle and full range |
 
 **Construction details:**
 - a gamut table in 0.25° steps, with interpolation that keeps sRGB's narrow peaks at its primaries
@@ -260,16 +265,16 @@ The reasons:
 
 ## 8. Evaluation of the picker (M5-4, M5-5)
 
-Seven weight settings against HSL, HSLuv, Okhsl and HCT (via ColorAide), on the same grid. Details: [M5-4](experiments/M5-4-evaluation.md).
+Seven weight settings against HSL, HSLuv, Okhsl and HCT (via ColorAide), on the same grid. Rerun 20 November 2026 after M5-6 and M5-7. Details: [M5-4](experiments/M5-4-evaluation.md).
 
 | | HSL | HSLuv | Okhsl | HCT | MPCS |
 |---|---|---|---|---|---|
-| H–K: L(test) − L(grey), RMS, Fairchild & Pirrotta / Wyszecki 1967 / Sanders & Wyszecki | 11.7 / 13.0 / 12.7 | 7.2 / 5.5 / 6.0 | 7.1 / 5.6 / 5.2 | 7.2 / 5.5 / 6.0 | **3.8 / 1.4 / 2.1** |
+| H–K: L(test) − L(grey), RMS, Fairchild & Pirrotta / Wyszecki 1967 / Sanders & Wyszecki | 11.7 / 13.0 / 12.7 | 7.2 / 5.5 / 6.0 | 7.1 / 5.6 / 5.2 | 7.2 / 5.5 / 6.0 | **4.2 / 1.7 / 1.4** |
 | Constant hue, Xiao (independent), median drift ° | **2.8** | 2.9 | 3.5 | 3.5 | 3.6 |
-| Munsell value steps, CV | 0.31 | **0.03** | 0.04 | **0.03** | 0.07 |
-| OSA-UCS lightness steps, CV | 0.16 | 0.14 | 0.14 | 0.14 | 0.14 |
-| Hue circle at S = 1, colourfulness ratio min/max | 0.49 | 0.35 | 0.50 | 0.35 | 0.36 (lightness corner) – 1.00 (hue corner) |
-| sRGB reachable | 1.00* | 1.00 | 1.00 | 0.99 | 1.00 (lightness corner) – 0.07 (chroma corner) |
+| Munsell value steps, CV | 0.31 | **0.03** | 0.04 | **0.03** | 0.12 |
+| OSA-UCS lightness steps, CV | 0.16 | 0.14 | 0.14 | 0.14 | 0.16 |
+| Hue circle at S = 1, colourfulness ratio min/max | 0.49 | 0.35 | 0.50 | 0.35 | 0.37 (chroma corner) – 1.00 (hue corner) |
+| sRGB reachable | 1.00* | 1.00 | 1.00 | 0.99 | 1.00 (chroma corner) – 0.09 (hue + lightness) |
 
 \* By construction; measured 0.97 because of small differences between colour libraries.
 
@@ -278,8 +283,11 @@ Seven weight settings against HSL, HSLuv, Okhsl and HCT (via ColorAide), on the 
 - **Supported by human data:** MPCS's L gives colours that look equally light the same value. No other picker space tested does.
 - **Not supported:**
   - an advantage in hue constancy (MPCS shares OKLab's hue with Okhsl)
+- **Also found:** the lightness corner (0, 0, 1) has the most even Munsell chroma steps of all spaces tested (CV 0.49; HSLuv 0.66, HCT 0.60), an observation on a measure fixed beforehand, not a design target (M5-8).
   - more even lightness steps than L*-based spaces, which have a home advantage on Munsell
 - **Costs:**
+  - The dark fade of the H–K correction (M5-7) makes the L slider's steps for dark chromatic colours about 30 % larger than in the mid range (Munsell value CV 0.067 → 0.120). Munsell value is defined from luminance and so favours a correction that doesn't change with lightness; it is still the only data with dark chromatic colours.
+  - With Munsell hue spacing (M5-6), equal H steps at the hue corner differ in colour difference by a CV of 0.40.
   - At full reach, the hue strip follows sRGB's narrow peaks at the primaries: the largest step between hues 1° apart is ΔE′ 10.8, against 4.9 for HSLuv.
   - Right at black (L < 0.11), 0.03 % of the box is clipped visibly.
 
@@ -337,10 +345,12 @@ All recorded in the protocols before the runs they affected:
 | 17 Nov 2026 | M5-5: L spaced like L*, white at L = 1, full reach at the primaries (user) | [M5-4](experiments/M5-4-evaluation.md) |
 | 17 Nov 2026 | sRGB only; S clamped to [0, 1] (user) | [BRIEF-v2.md](../BRIEF-v2.md) |
 | 17 Nov 2026 | M5-6: Munsell hue spacing (user); lightness weight's meaning "lightness first" | [M5-6-hue-spacing.md](experiments/M5-6-hue-spacing.md) |
+| 20 Nov 2026 | M5-7: H–K correction fades out below CAM16 J 30 and is scaled by 0.87 (user) | [M5-7-hk-dark-fade.md](experiments/M5-7-hk-dark-fade.md) |
+| 20 Nov 2026 | M5-8: weights name the quantities you work with; per-hue plateau (user) | [M5-8-weight-mapping.md](experiments/M5-8-weight-mapping.md) |
 
 ## 12. Result documents
 
-[E01](experiments/E01-results.md) · [E01b](experiments/E01b-results.md) · [E02](experiments/E02-results.md) · [E03 and final test](experiments/E03-results.md) · [E04](experiments/E04-results.md) · [M4-1](experiments/M4-1-base-check.md) · [M4-2](experiments/M4-2-hue-correction.md) · [M4-3](experiments/M4-3-hk-lightness.md) · [M4-4](experiments/M4-4-layer-and-gamut.md) · [M5-1 to M5-3](experiments/M5-1-picker-prototype.md) · [M5-4 and M5-5](experiments/M5-4-evaluation.md) · [M5-6](experiments/M5-6-hue-spacing.md)
+[E01](experiments/E01-results.md) · [E01b](experiments/E01b-results.md) · [E02](experiments/E02-results.md) · [E03 and final test](experiments/E03-results.md) · [E04](experiments/E04-results.md) · [M4-1](experiments/M4-1-base-check.md) · [M4-2](experiments/M4-2-hue-correction.md) · [M4-3](experiments/M4-3-hk-lightness.md) · [M4-4](experiments/M4-4-layer-and-gamut.md) · [M5-1 to M5-3](experiments/M5-1-picker-prototype.md) · [M5-4 and M5-5](experiments/M5-4-evaluation.md) · [M5-6](experiments/M5-6-hue-spacing.md) · [M5-7](experiments/M5-7-hk-dark-fade.md) · [M5-8](experiments/M5-8-weight-mapping.md)
 
 Each has a section "Corrected results (17 November 2026)" where the correction changed it.
 

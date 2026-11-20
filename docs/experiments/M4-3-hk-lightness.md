@@ -54,6 +54,8 @@ Script: `research/experiments/m4/hk_check.py`; output in `research/results/m4/hk
 
 **The picker's lightness is ℓ = J + f(h) · C^0.587, the published formula on the original CAM16 (V1), unchanged. No refit.**
 
+*Amended 20 November 2026 (M5-7):* below CAM16 J 30 the increment now fades out, and the whole increment is scaled by 0.87. RMS on these data: Fairchild & Pirrotta 4.17 → 4.30, Wyszecki 1967 1.58 → 1.75, Sanders & Wyszecki 2.28 → 1.56. See [M5-7](M5-7-hk-dark-fade.md).
+
 Reasons:
 - It removes most of the effect on all four sets.
 - It is the simplest variant, and as good as the others.

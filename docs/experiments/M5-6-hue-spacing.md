@@ -55,3 +55,5 @@ In OKLab angle, Xiao's unique hues lie at red 13.7°, yellow 83.1°, green 162.1
   - H follows the 40 Munsell hue pages, linear in OKLab hue angle between them; H = 0 is 5R (OKLab 21.8°), and sRGB red lies at H = 0.026.
   - The knots are stored in `research/results/m5/hue_spacing_munsell.json`: 40 angles, written by `hue_spacing.py`. The picker reads them (`hue_spacing="munsell"`, the default) and round-trips H exactly (error 10⁻¹⁶). 144 tests pass.
 - **The lightness weight:** the mechanism stays, with the meaning proposed above: lightness first, every lightness keeps its whole colour range. The user raised no objection.
+
+*Amended 20 November 2026 (M5-8):* the weights now name the quantities being worked with. "Lightness first" (every lightness keeps its whole colour range) is now the chroma corner (0, 1, 0); the lightness weight keeps S comparable as L moves. See [M5-8](M5-8-weight-mapping.md).
