@@ -32,12 +32,12 @@ The experiments tested this in three stages:
    - **Threshold data give the wrong lightness scale** for equal steps. (E04)
 5. **The revised CAM16 (Hellwig & Fairchild 2022) is not accepted as the base.** With the uniform-space formulas of CAM16-UCS, it is worse than the original on the ellipsoids and on COMBVD. (M4-1)
 
-6. **The perceptual layer (M4).**
+6. **The perceptual layer (M4), named aLCh26.**
    - **Lightness** is CAM16's plus the published Helmholtz–Kohlrausch correction, which removes most of a 4–6 unit underestimate of chromatic colours' lightness. Below CAM16 J 30 the correction fades out, because below its data (J 21) it made dark saturated colours far too dark. It is also scaled by 0.87, the mean of its best fits to the three classic sets (M5-7).
    - **Colourfulness** is CAM16's.
    - **Hue** is OKLab's (user's decision, after a fitted correction of CAM16 hue failed to transfer between data sets).
    - **Inverse:** exact to 10⁻⁶.
-7. **The picker (M5).** H, S, L in [0, 1] and three weights, which name the quantities you work with (M5-8):
+7. **The picker (M5), named mHSL.** H, S, L in [0, 1] and three weights, which name the quantities you work with (M5-8):
    - the hue weight keeps S comparable as H moves
    - the lightness weight keeps S comparable as L moves
    - the chroma weight keeps the range of S; at (0, 1, 0) all of sRGB is reachable
@@ -347,6 +347,7 @@ All recorded in the protocols before the runs they affected:
 | 17 Nov 2026 | M5-6: Munsell hue spacing (user); lightness weight's meaning "lightness first" | [M5-6-hue-spacing.md](experiments/M5-6-hue-spacing.md) |
 | 20 Nov 2026 | M5-7: H–K correction fades out below CAM16 J 30 and is scaled by 0.87 (user) | [M5-7-hk-dark-fade.md](experiments/M5-7-hk-dark-fade.md) |
 | 20 Nov 2026 | M5-8: weights name the quantities you work with; per-hue plateau (user) | [M5-8-weight-mapping.md](experiments/M5-8-weight-mapping.md) |
+| 20 Nov 2026 | Names: aLCh26 for the base space, mHSL for the picker (user) | [colour-space.md](colour-space.md) |
 
 ## 12. Result documents
 
