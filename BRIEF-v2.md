@@ -36,14 +36,14 @@ This keeps version 1's separation of perceptual representation and output gamut,
 
 ## 4. Perceptual layer
 
-**Base: CAM16.** E02–E04 showed CAM16 to be the best available basis for what a picker needs (corrected results, [report](docs/report-e01-e04.md), section 5):
+**Base: CAM16.** E02–E04 showed CAM16 to be the best available basis for what a picker needs (corrected results, [report](documentation/report-e01-e04.md), section 5):
 - chromatic geometry as good as anything learnt from the open data
 - a lightness scale with even Munsell value steps
 - close to the best formula for larger differences
 - a model of viewing conditions
 
 Its known weakness is the balance between luminance and chromatic sensitivity at threshold, where a model learnt from the matching data does clearly better (Brown 1957). Building on an existing appearance model is allowed, which replaces version 1's rule against deriving the space from an existing one.
-- **Model: the original CAM16** (Li et al. 2017). The revised CAM16 of Hellwig & Fairchild (2022) was checked first and not accepted ([M4-1](docs/experiments/M4-1-base-check.md)).
+- **Model: the original CAM16** (Li et al. 2017). The revised CAM16 of Hellwig & Fairchild (2022) was checked first and not accepted ([M4-1](documentation/experiments/M4-1-base-check.md)).
 - **Open:** the published Helmholtz–Kohlrausch lightness builds on the revised model. How to obtain it on the original model is decided in M4-3.
 
 **Reference viewing condition** (decision of 14 November 2026): D65, CIE 1931 2°, white 100 cd/m², adapting luminance 20 cd/m², average surround. It is configurable later.
@@ -184,7 +184,7 @@ Changed:
 
 ## 11. What carries over from version 1
 
-The evidence behind this brief, and why it builds on CAM16, is summarised in the [report on E01–E04](docs/report-e01-e04.md).
+The evidence behind this brief, and why it builds on CAM16, is summarised in the [report on E01–E04](documentation/report-e01-e04.md).
 
 - **Data pipeline and register:** loaders, provenance, licence analysis.
 - **Evaluation bench:**
@@ -207,13 +207,13 @@ The evidence behind this brief, and why it builds on CAM16, is summarised in the
 - **17 November 2026 (M4-2):**
   - A fitted correction of CAM16 hue did not transfer between data sets, so it was not adopted.
   - By the user's decision, the perceived hue θ is taken from OKLab: the OKLab hue angle, combined with CAM16 lightness and colourfulness, and blended into CAM16 hue near the neutral axis.
-  - The perceptual layer is therefore CAM16 for lightness and colourfulness, and OKLab for hue ([M4-2](docs/experiments/M4-2-hue-correction.md)).
-- **17 November 2026 (M4-3):** the picker's lightness is ℓ = J + f(h) · C^0.587, the published Helmholtz–Kohlrausch formula (Hellwig, Stolitzka & Fairchild 2022) applied unchanged to the original CAM16's J, C and h. Without it, CAM16 rates chromatic colours 4–6 lightness units too dark on three classic data sets; with it, most of that error is removed, at essentially no cost in sRGB reach ([M4-3](docs/experiments/M4-3-hk-lightness.md)).
+  - The perceptual layer is therefore CAM16 for lightness and colourfulness, and OKLab for hue ([M4-2](documentation/experiments/M4-2-hue-correction.md)).
+- **17 November 2026 (M4-3):** the picker's lightness is ℓ = J + f(h) · C^0.587, the published Helmholtz–Kohlrausch formula (Hellwig, Stolitzka & Fairchild 2022) applied unchanged to the original CAM16's J, C and h. Without it, CAM16 rates chromatic colours 4–6 lightness units too dark on three classic data sets; with it, most of that error is removed, at essentially no cost in sRGB reach ([M4-3](documentation/experiments/M4-3-hk-lightness.md)).
 - **17 November 2026 (M4-4):**
   - CAM16 is used with full adaptation to the white (D = 1), so that sRGB greys have zero colourfulness, and OKLab hue is monotone in CAM16 hue down to the grey axis.
-  - By the user's decision, S = 1 at full reach uses the outer gamut boundary with OKLab hue: all sRGB colours are reachable, and the output is clipped to sRGB. Clipping is invisible above lightness 20. Below it, the S = 1 surface must be built conservatively in M5 ([M4-4](docs/experiments/M4-4-layer-and-gamut.md)).
+  - By the user's decision, S = 1 at full reach uses the outer gamut boundary with OKLab hue: all sRGB colours are reachable, and the output is clipped to sRGB. Clipping is invisible above lightness 20. Below it, the S = 1 surface must be built conservatively in M5 ([M4-4](documentation/experiments/M4-4-layer-and-gamut.md)).
 - **17 November 2026 (M5):**
-  - **Picker layer prototyped and evaluated** ([M5-1](docs/experiments/M5-1-picker-prototype.md), [M5-4](docs/experiments/M5-4-evaluation.md)).
+  - **Picker layer prototyped and evaluated** ([M5-1](documentation/experiments/M5-1-picker-prototype.md), [M5-4](documentation/experiments/M5-4-evaluation.md)).
   - **Calibration:** K = 0.004 per degree. The plateau is log-linear between the largest and smallest level, with no constant.
   - **Lightness scale:** ℓ = f_L(L), with L the CIELAB L* of the grey of equal lightness ℓ.
   - **White:** c₁ tapers to zero over the last 0.5 units of ℓ, so L = 1 is white.
@@ -225,7 +225,7 @@ The evidence behind this brief, and why it builds on CAM16, is summarised in the
 - **17 November 2026 (M5-6):**
   - **Hue spacing (user decision):** H follows the Munsell hue pages (equal-appearing hue steps), with H = 0 at 5R.
   - **The lightness weight** keeps its mechanism, and its meaning is "lightness first": every lightness keeps its whole colour range, as in HSLuv and Okhsl.
-  - Both open questions of section 5 are settled ([M5-6](docs/experiments/M5-6-hue-spacing.md)).
-- **20 November 2026 (M5-7, user decision):** the Helmholtz–Kohlrausch increment fades out below CAM16 J₀ = 30: ℓ = J + g(J/J₀) · f(h) · C^0.587, with g smoothstep. Below the darkest test colour in the four H–K data sets (J 21) the formula was an untested extrapolation that made dark saturated colours far too dark: at L = 0.1, the rim of the lightness corner had mean L* 3.2 against the grey's 10; it now has 8.2. J₀ was first set to 21, then raised to 30 by the user after a sweep. The whole increment is also scaled by a strength of 0.87, the mean of the best fits to the three classic sets (post hoc; the user judged no correction to look most uniform on their display, against the data). Together: Fairchild & Pirrotta RMS 4.17 → 4.30, Wyszecki 1967 1.58 → 1.75, Sanders & Wyszecki 2.28 → 1.56. The M5-4 rerun showed a cost of the fade: Munsell value CV 0.067 → 0.120. The user kept J₀ = 30 ([M5-7](docs/experiments/M5-7-hk-dark-fade.md)).
-- **20 November 2026 (M5-8, user decision): weights name the quantities you work with.** The hue weight keeps S comparable as H moves, the lightness weight as L moves, and the chroma weight keeps the range of S. Strengths, with normalised weights: s_θ = w_H / max(w_H + w_C, w_L), s_ℓ = w_L / max(w_L + w_C, w_H). Evenness across lightness is per hue. Corners: (0, 1, 0) full range (the old lightness corner), (1, 0, 0) even hue circle (unchanged), (0, 0, 1) S comparable along L for each hue (new), (1, 0, 1) even across hue and lightness (the old chroma corner). This replaces the M5-6 meaning of the lightness weight ([M5-8](docs/experiments/M5-8-weight-mapping.md)).
-- **20 November 2026 (naming, user decision):** the device-independent base space (the "perceptual layer": CAM16 lightness with the Helmholtz–Kohlrausch correction, CAM16 colourfulness, OKLab hue) is named **aLCh26**, "appearance LCh", version 2026. The version fixes its constants; a change of viewing condition or correction would give a new version. The picker space built on it, with H, S, L and the weights, is named **mHSL**, "modulated HSL". MPCS remains the name of the project. Definition: [docs/colour-space.md](docs/colour-space.md).
+  - Both open questions of section 5 are settled ([M5-6](documentation/experiments/M5-6-hue-spacing.md)).
+- **20 November 2026 (M5-7, user decision):** the Helmholtz–Kohlrausch increment fades out below CAM16 J₀ = 30: ℓ = J + g(J/J₀) · f(h) · C^0.587, with g smoothstep. Below the darkest test colour in the four H–K data sets (J 21) the formula was an untested extrapolation that made dark saturated colours far too dark: at L = 0.1, the rim of the lightness corner had mean L* 3.2 against the grey's 10; it now has 8.2. J₀ was first set to 21, then raised to 30 by the user after a sweep. The whole increment is also scaled by a strength of 0.87, the mean of the best fits to the three classic sets (post hoc; the user judged no correction to look most uniform on their display, against the data). Together: Fairchild & Pirrotta RMS 4.17 → 4.30, Wyszecki 1967 1.58 → 1.75, Sanders & Wyszecki 2.28 → 1.56. The M5-4 rerun showed a cost of the fade: Munsell value CV 0.067 → 0.120. The user kept J₀ = 30 ([M5-7](documentation/experiments/M5-7-hk-dark-fade.md)).
+- **20 November 2026 (M5-8, user decision): weights name the quantities you work with.** The hue weight keeps S comparable as H moves, the lightness weight as L moves, and the chroma weight keeps the range of S. Strengths, with normalised weights: s_θ = w_H / max(w_H + w_C, w_L), s_ℓ = w_L / max(w_L + w_C, w_H). Evenness across lightness is per hue. Corners: (0, 1, 0) full range (the old lightness corner), (1, 0, 0) even hue circle (unchanged), (0, 0, 1) S comparable along L for each hue (new), (1, 0, 1) even across hue and lightness (the old chroma corner). This replaces the M5-6 meaning of the lightness weight ([M5-8](documentation/experiments/M5-8-weight-mapping.md)).
+- **20 November 2026 (naming, user decision):** the device-independent base space (the "perceptual layer": CAM16 lightness with the Helmholtz–Kohlrausch correction, CAM16 colourfulness, OKLab hue) is named **aLCh26**, "appearance LCh", version 2026. The version fixes its constants; a change of viewing condition or correction would give a new version. The picker space built on it, with H, S, L and the weights, is named **mHSL**, "modulated HSL". MPCS remains the name of the project. Definition: [documentation/colour-space.md](documentation/colour-space.md).

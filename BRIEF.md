@@ -423,7 +423,7 @@ Suggested organization:
         gamut/
         numerical/
 
-      docs/
+      documentation/
         theory/
         datasets/
         experiments/
