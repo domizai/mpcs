@@ -142,16 +142,16 @@ OKLab's hue was fitted to Hung & Berns and Ebner & Fairchild, so Okhsl and mHSL 
 
 ## Summary
 
-TODO: summary intro
+mHSL's strengths come from two things the other spaces don't have: a lightness that counts the extra lightness of saturated colours, and weights that let saturation be even instead of always reaching the gamut edge. Its weaknesses come mostly from the same two things: the lightness correction is the least certain part, and evenness costs reach. On hue it is level with Okhsl, whose hue it shares.
 
-Where mHSL shines:
+Where mHSL does better:
 - **Equal lightness for colours that look equally light.** On three sets of human lightness matches, mHSL's L is off by an RMS of 1.4–4.2 (in units of L × 100); HSLuv, Okhsl and HCT by 5.2–7.2, HSL by 11.7–13.0. They treat saturated colours as darker than they look, because they ignore the Helmholtz–Kohlrausch effect.
 - **Saturation that means the same colourfulness, if you want it.** With the hue weight, every hue at the same S and L is equally colourful (ratio of least to most colourful hue 1.00, against 0.35–0.50 for the others). With the lightness weight, S keeps its colourfulness along L (0.86 against 0.50–0.64).
 - **Even saturation steps on Munsell chroma.** At (0, 0, 1), equal S steps follow Munsell's equal chroma steps more evenly than any other space tested (CV 0.49, against 0.60–0.66 for HSL, HSLuv and HCT; Okhsl's mapping near grey gives 6.4).
 - **A choice of trade-off.** At (0, 1, 0), mHSL reaches all of sRGB, as HSLuv and Okhsl do. The other settings give up reach for evenness, by an amount the user sets.
 - **Pure sliders and exact greys.** Moving S changes neither hue nor lightness at any weight setting, and S = 0 is an exact sRGB grey.
 
-Where it has its limitations:
+Where it does worse:
 - **The Helmholtz–Kohlrausch correction is the least secure part.** Its strength (0.87) and its fade near black were chosen after seeing the data and the renderings. The data come from surface colours; on a display, the uncorrected version can look more even.
 - **Hue constancy:** mHSL uses OKLab's hue, so it keeps hue as well as Okhsl and no better, with some lightness-dependent drift in yellow, green and blue. On the one data set that none of the spaces was built from, no space shows a clear advantage.
 - **Even lightness steps:** spaces built on CIE L* step more evenly on Munsell value (CV 0.03 against 0.12) and slightly more evenly on OSA-UCS. Most of mHSL's unevenness comes from fading the Helmholtz–Kohlrausch correction near black.
