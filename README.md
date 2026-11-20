@@ -57,49 +57,6 @@ Evenness costs reach: at (1, 0, 1), 9 % of sRGB lies within S ≤ 1. A colour th
 
 TODO: python, js, glsl
 
-# Documents
-
-| Document | Content |
-|---|---|
-| [documentation/colour-space.md](documentation/colour-space.md) | **aLCh26 and mHSL:** definition, construction, conversions, comparison, limitations |
-| [documentation/comparison.md](documentation/comparison.md) | **mHSL compared** with HSL, HSLuv, Okhsl and HCT: where it is better, where it isn't, all renderings |
-| [documentation/report-e01-e04.md](documentation/report-e01-e04.md) | Research report: from the metric experiments to the picker, with all decisions |
-| [BRIEF-v2.md](BRIEF-v2.md) | Current project brief, with dated amendments |
-| [documentation/experiments/](documentation/experiments/) | Protocols and results of every experiment (E01–E04, M4-1 to M5-8) |
-| [documentation/datasets/register.md](documentation/datasets/register.md) | Datasets, their verification, problems found, licences |
-| [documentation/datasets/pipeline.md](documentation/datasets/pipeline.md) | How data are fetched, verified, loaded and tested |
-| [documentation/theory/](documentation/theory/) | Colorimetric reference, metric model, weights and risks |
-| [BRIEF.md](BRIEF.md), [documentation/proposal-milestone-1.md](documentation/proposal-milestone-1.md) | Original brief and research proposal |
-
-# Layout
-
-```
-research/                 research code (not published)
-  datasets/               sources.yaml, lock file, raw/ (git-ignored)
-  src/mpcs_research/      loaders, colorimetry, aLCh26 (perceptual.py), mHSL (picker.py)
-  experiments/            experiment scripts (e0x, m4, m5)
-  results/                figures and experiment outputs; m5/gallery/ has the picker renderings
-  tests/                  pytest suite
-scripts/fetch_data.py     fetch and verify all upstream data
-documentation/                     colour space, report, experiments, datasets, theory
-```
-
-# Getting started
-
-Requires [uv](https://docs.astral.sh/uv/). From the repository root:
-
-```bash
-uv run --group research python -I scripts/fetch_data.py
-```
-```bash
-uv run --group research python -I -m pytest research/tests
-```
-```bash
-uv run --group research python -I research/experiments/m5/gallery.py
-```
-
-The first command fetches and verifies the data (about 10 MB plus a 335 MB git clone of the dataset pool). The second runs the tests. The third renders the picker gallery into `research/results/m5/gallery/`.
-
 # Licence
 
 To be decided before publication. Until then, research use only. Third-party data are not redistributed; see the register, section 6.

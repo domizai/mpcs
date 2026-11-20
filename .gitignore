@@ -2,7 +2,3 @@
 __pycache__/
 node_modules/
 .DS_Store
-
-# Raw third-party data: fetched by script at a pinned commit, never committed.
-# (Anchored so that documentation/datasets/ and code under research/datasets/ stay tracked.)
-/research/datasets/raw/
