@@ -1,0 +1,97 @@
+# mHSL in GLSL
+
+[mhsl.glsl](./mhsl.glsl) is the mHSL colour space (modulated HSL) and its base space aLCh26 (appearance LCh) for shaders in GLSL (OpenGL Shading Language). It is written for GLSL ES 3.00 (WebGL2) and desktop GLSL 1.30 and later. It needs `highp` floats. On Shadertoy, paste it into the Common tab. What the two spaces are is in the [main README](../README.md) and in [colour-space.md](../colour-space.md). The ranges of h, s and l and the meaning of the weights are in [Coordinates and weights](../README.md#coordinates-and-weights).
+
+```glsl
+vec3 hsl = vec3(uv.x * 360.0, uv.y, 60.0);           // h, s, l
+vec3 srgb = mhslToSrgb(hsl);                         // weights (hue, chroma, lightness) default to (0, 1, 0)
+vec3 even = mhslToSrgb(hsl, vec3(1.0, 1.0, 0.0));    // a disc at fixed l
+```
+
+# Functions
+
+Coordinates are a `vec3(h, s, l)`, the same as `{ h, s, l }` in the JavaScript module: h in degrees, s from 0 to 1, l from 0 to 100. RGB is a `vec3` with channels from 0 to 1. The weights are a `vec3(hue, chroma, lightness)`, each from 0 to 1. Leave them out for the default (0, 1, 0). A `uniform vec3` works too, for switching the weights at runtime.
+
+```glsl
+// Gamma-encoded sRGB, the colour to show
+vec3 mhslToSrgb(vec3 hsl, vec3 weights)
+vec3 mhslFromSrgb(vec3 rgb, vec3 weights)
+
+// Linear-light sRGB, for blending and lighting
+vec3 mhslToLinear(vec3 hsl, vec3 weights)
+vec3 mhslFromLinear(vec3 rgb, vec3 weights)
+```
+
+sRGB is the standard RGB (red, green, blue) colour space of most displays. Greys come back from `mhslFromSrgb` with h 0 and s 0. For a colour beyond what the weights reach, s comes back as 1.
+
+The building blocks are available as well. aLCh26 coordinates are a `vec3(l, c, h)`: lightness (CAM16 J; CAM16: colour appearance model 2016), colourfulness (CAM16 M) and the OKLab hue angle in degrees (OKLab is Björn Ottosson's perceptual colour space).
+
+```glsl
+// sRGB transfer function
+vec3 mhslDecode(vec3 srgb)
+vec3 mhslEncode(vec3 linear)
+
+// aLCh26 from and to CIE XYZ (white Y = 1, D65) and linear-light sRGB
+vec3 mhslAlchFromXyz(vec3 xyz)
+vec3 mhslAlchToXyz(vec3 lch)
+vec3 mhslAlchFromLinear(vec3 rgb)
+vec3 mhslAlchToLinear(vec3 lch)     // unclipped: values outside 0–1 lie outside sRGB
+
+// colourfulness at s = 1, at OKLab hue theta and aLCh26 lightness ell
+float mhslC1(float theta, float ell, vec3 weights)
+```
+
+# Weights
+
+The shader follows the libraries for every weight setting whose hue strength, H / max(H + C, L), is 0, ½ or 1. That covers all settings named in [Choosing the weights](../README.md#choosing-the-weights) and every setting without hue weight, such as (0, 1, 0.3). For other settings it uses the nearest of these strengths. Hue still follows the Munsell circle and lightness stays exact, but s = 1 can differ from the libraries'.
+
+The reason is the size of the tables. The S = 1 surface at hue strength ½ or 1 comes from the gamut table, smoothed across all hues. Working that out takes the whole table, so the shader reads it from a table made in advance for each of the two strengths. A table for every strength would be far too large for a shader.
+
+# Two modes
+
+The libraries read the gamut edge from a table and interpolate it. The shader has no room for that table, so it works out the edge itself, in one of two ways:
+
+- **Fast** (the default): once per colour, exactly at its hue and lightness.
+- **Matching the libraries**: at the six surrounding nodes of the libraries' table, read the way the libraries read it. Choose it with `#define MHSL_MATCH_LIBRARIES 1` before the file. Where s = 1 is the gamut edge, as at the default weights (0, 1, 0), it takes about three times as long.
+
+Where s = 1 lies inside sRGB the two give nearly the same colours. On the gamut edge they differ more, but still far less than anyone can see (see the table below). Near the blue primary, where rays of constant hue leave sRGB and come back in, the fast mode also reads the edge from the table's nodes, because there the edge between two nodes can lie on either stretch.
+
+# Size and speed
+
+The libraries' gamut table, 1'440 × 541 values, is far too large for a shader. The shader needs only small tables, 2'819 `vec4` in all, packed four values to a `vec4`. No array holds more than 1'515 `vec4`, since some mobile GPUs (graphics processing units) reject arrays of more than about 4'096 elements. The file is about 150 KB.
+
+The shader is heavier than a closed formula. Most of the work is inverting CAM16, which takes a few steps per colour to find the hue, and more where the shader has to find the gamut edge. Per pixel of a picker plane:
+
+| CAM16 inversions per pixel | Weighted settings | (0, 1, 0) |
+|---|---:|---:|
+| Fast | 5–7 | 20–22 |
+| Matching the libraries | 16–17 | 71–72 |
+
+The weighted settings need fewer because their s = 1 mostly lies inside sRGB, and one check there replaces the search for the edge. The shader compiles in about 0.2 s on an Apple M5 Max. It hasn't been timed on a phone yet.
+
+# Accuracy and tests
+
+Compared with [mhsl.js](../js/mhsl.js) on a grid of 41'580 coordinates and 5'832 sRGB colours per weight setting. ΔE is the colour difference in OKLab, times 100; about 2 is just noticeable.
+
+| Weights | Mode | mHSL to sRGB, largest difference | ΔE × 100 | sRGB to mHSL, largest Δs |
+|---|---|---:|---:|---:|
+| (1, 0, 0), (1, 0, 1) | both | 0.00/255 | 0.00 | 0.001 |
+| (1, 1, 1) | both | 0.31/255 | 0.04 | 0.002 |
+| (1, 1, 0) | both | 1.14/255 | 0.07 | 0.005 |
+| (0, 1, 0) | fast | 12.6/255 | 0.57 | 0.029 |
+| (0, 0, 1), (0, 1, 1) | fast | 3.2/255 | 0.33 | 0.021 |
+| (0, 1, 0), (0, 0, 1), (0, 1, 1) | matching | 0.05/255 | 0.00 | 0.0002 |
+
+l agrees to 5 × 10⁻⁵ and h to 0.001° throughout. A round trip from sRGB to mHSL and back, all in the shader, returns every colour the weights reach to within 0.84/255 in the fast mode and 0.05/255 when matching. The largest differences in the fast mode are colours on the gamut edge with one channel near 0, where the sRGB curve turns a tiny difference in light into several 8-bit steps. The difference at (1, 1, 0) comes from the table of the surface at hue strength ½: it is smooth across hue but has kinks across lightness, where its 101 lightness steps blur it by up to 0.8 %.
+
+To check it on your GPU, serve the repository root over HTTP and open [/glsl/test/](./test/index.html). It tests both modes and also times a 1024 × 1024 plane for each weight setting, on the GPU where the browser allows timer queries. Treat those times as a rough guide: on the Mac they weren't consistent between plane sizes. For example, from the repository root:
+
+```bash
+python3 -m http.server 8765
+```
+
+The tables come from the Python package in [py/](../py/README.md). [tools/build-tables.py](./tools/build-tables.py) writes them into mhsl.glsl, and `--check` fails if they're out of date:
+
+```bash
+uv run --project py python glsl/tools/build-tables.py --check
+```

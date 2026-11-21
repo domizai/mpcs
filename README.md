@@ -65,4 +65,4 @@ For instance, if you are only adjusting the saturation of a single colour, set  
 
 - **JavaScript:** [js/](js/README.md), an ES module with no dependencies.
 
-TODO: glsl
+- **GLSL (OpenGL Shading Language):** [glsl/](glsl/README.md), a single shader file for WebGL2 and desktop OpenGL.
