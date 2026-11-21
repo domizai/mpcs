@@ -3,10 +3,15 @@
 The sRGB gamut edge c_max(θ, ℓ) is stored as 16-bit values of log c_max (0 marks c_max = 0), base64-encoded,
 little-endian, θ-major (1440 hues × 541 lightnesses). Relative precision about 3e-4.
 
+Also SPLIT: where rays of constant hue and lightness leave sRGB and come back in (near the blue primary), worked
+out as for the shader by glsl/tools/build-tables.py. There the module fits colours into sRGB by bisection, as the
+Python package does, since a faster search can land on the other stretch.
+
 Usage (from the repository root):
     uv run --project py python js/tools/build-table.py
 """
 import base64
+import importlib.util
 import json
 from pathlib import Path
 
@@ -24,6 +29,10 @@ q = np.zeros(cmax.shape, np.uint16)
 q[pos] = np.round((np.log(cmax[pos]) - lo) / (hi - lo) * 65534).astype(np.uint16) + 1
 b64 = base64.b64encode(q.astype("<u2").tobytes()).decode()
 knots = json.loads((DATA / "munsell_hue.json").read_text())
+spec = importlib.util.spec_from_file_location("build_tables", ROOT / "glsl" / "tools" / "build-tables.py")
+glsl_tables = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(glsl_tables)
+split = [float(x) for x in glsl_tables.split_region()]
 
 out = ROOT / "js" / "mhsl-table.js"
 out.write_text(
@@ -36,6 +45,7 @@ out.write_text(
     f"export const LOG_MAX = {hi!r};\n"
     f"export const KNOT_THETA = {json.dumps(knots['theta'])};\n"
     f"export const KNOT_H = {json.dumps(knots['H'])};\n"
+    f"export const SPLIT = {json.dumps(split)};  // OKLab hue from, to, and lightness up to\n"
     f'export const CMAX_B64 = "{b64}";\n')
 err = np.abs(np.exp(lo + (q[pos].astype(float) - 1) / 65534 * (hi - lo)) - cmax[pos]) / cmax[pos]
 print(f"wrote {out.name}: {out.stat().st_size / 1e6:.2f} MB, max relative error {err.max():.1e}")

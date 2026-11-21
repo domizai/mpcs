@@ -126,7 +126,7 @@ To keep the original colour, keep the original object. With `{ clamp: false }`, 
 
 # Functions
 
-The colour object is built on these functions. They work on plain numbers and arrays, which makes them the faster choice for many colours at once, for example a whole plane pixel by pixel: about 0.8 µs per colour into sRGB and 0.3 µs back, in Node 24 on an Apple M5 Max. The S = 1 surface is built once per weight setting and then cached. That takes about 0.15 s for a setting with hue weight and about 0.01 s for one without. Import them by name.
+The colour object is built on these functions. They work on plain numbers and arrays, which makes them the faster choice for many colours at once, for example a whole plane pixel by pixel: about 0.8 µs per colour into sRGB and 0.3 µs back, in Node 24 on an Apple M5 Max. The S = 1 surface is worked out for each weight setting, one lightness at a time when first needed, and then cached. A hue–saturation plane at one lightness needs only two lightnesses, which take under 2 ms, or about 17 ms with both hue and lightness weight. All 541 lightnesses take 5–13 ms without hue weight or with full hue weight and about 0.1 s in between. So a picker can follow a weights slider: a 256 × 256 hue–saturation plane with new weights takes about 50–70 ms, a hue–lightness field about 0.1 s. Import them by name.
 
 ```js
 import { toSrgb, fromSrgb } from './mhsl.js';

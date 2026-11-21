@@ -13,7 +13,7 @@
 // adapting luminance 20 cd/m², background 20, average surround, complete adaptation.
 // See colour-space.md in the repository for the full definition.
 
-import { THETA_COUNT, THETA_STEP, ELL, LOG_MIN, LOG_MAX, KNOT_THETA, KNOT_H, CMAX_B64 } from './mhsl-table.js';
+import { THETA_COUNT, THETA_STEP, ELL, LOG_MIN, LOG_MAX, KNOT_THETA, KNOT_H, SPLIT, CMAX_B64 } from './mhsl-table.js';
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const mod = (a, n) => ((a % n) + n) % n;
@@ -187,7 +187,8 @@ const HUE_TOL = 1e-10;                  // degrees
 // most of the steps. Filled once, at load.
 const START = new Float64Array(361), START_SLOPE = new Float64Array(361);
 
-function xyzOf(l, c, h) {
+let solvedHJ = 0, solvedSlope = 1;      // where the last solve ended, to start a nearby one from
+function xyzOf(l, c, h, hJ0 = NaN, slope0 = 1) {
   const theta = mod(h, 360);
   if (c <= 1e-9) {
     cam16Pre(l, 0);
@@ -196,8 +197,9 @@ function xyzOf(l, c, h) {
   }
   cam16Pre(l, c);
   const k = Math.floor(theta), f = theta - k;
-  let hJ = mod(theta + START[k] + f * (START[k + 1] - START[k]), 360);
-  let slope = START_SLOPE[k] + f * (START_SLOPE[k + 1] - START_SLOPE[k]) || 1, prevH = 0, prevErr = 0;
+  const warm = Number.isFinite(hJ0);
+  let hJ = warm ? hJ0 : mod(theta + START[k] + f * (START[k + 1] - START[k]), 360);
+  let slope = warm ? slope0 : START_SLOPE[k] + f * (START_SLOPE[k + 1] - START_SLOPE[k]) || 1, prevH = 0, prevErr = 0;
   for (let i = 0; i < 40; i++) {
     cam16Post(hJ);
     const err = wrap180(oklabHueOf(XYZ[0], XYZ[1], XYZ[2]) - theta);
@@ -211,6 +213,8 @@ function xyzOf(l, c, h) {
     prevErr = err;
     hJ = mod(hJ - clamp(err / slope, -60, 60), 360);
   }
+  solvedHJ = hJ;
+  solvedSlope = slope;
   if (l < 0) XYZ.fill(NaN);
 }
 
@@ -250,9 +254,9 @@ const [[R00, R01, R02], [R10, R11, R12], [R20, R21, R22]] = RGB_TO_XYZ;
 const [[X00, X01, X02], [X10, X11, X12], [X20, X21, X22]] = XYZ_TO_RGB;
 const LIN = new Float64Array(3);        // result of linearOf
 
-// aLCh26 (l, c, h) into linear-light sRGB, unclipped.
-function linearOf(l, c, h) {
-  xyzOf(l, c, h);
+// aLCh26 (l, c, h) into linear-light sRGB, unclipped; the hue solve starts at hJ0 if given.
+function linearOf(l, c, h, hJ0 = NaN, slope0 = 1) {
+  xyzOf(l, c, h, hJ0, slope0);
   const [x, y, z] = XYZ;
   LIN[0] = X00 * x + X01 * y + X02 * z;
   LIN[1] = X10 * x + X11 * y + X12 * z;
@@ -321,36 +325,36 @@ const lOfEll = (ell) => interp(ell, ELL_GREY, LS);
 const K = 0.004, TAU = 0.01, TOP_TAPER = 0.5, BAND = [25, 75];
 const NT = THETA_COUNT, NE = ELL.length;
 
-const LOGC = (() => {
+// The gamut table, decoded lightness by lightness (column-major: index j·NT + i for lightness j, hue i), so that a
+// lightness column is contiguous.
+const LOGC = new Float64Array(NT * NE);
+const HAS_COLOUR = new Uint8Array(NT * NE);
+{
   const bin = atob(CMAX_B64);
-  const view = new DataView(new ArrayBuffer(bin.length));
-  for (let i = 0; i < bin.length; i++) view.setUint8(i, bin.charCodeAt(i));
-  const out = new Float64Array(NT * NE);
   const floor = Math.log(1e-6); // log colourfulness is floored here, as in the reference implementation
-  for (let k = 0; k < NT * NE; k++) {
-    const q = view.getUint16(2 * k, true);
-    out[k] = q === 0 ? floor : Math.max(floor, LOG_MIN + ((q - 1) / 65534) * (LOG_MAX - LOG_MIN));
+  for (let i = 0; i < NT; i++) {
+    for (let j = 0; j < NE; j++) {
+      const k = i * NE + j;       // the stored order: hue by hue
+      const q = bin.charCodeAt(2 * k) | (bin.charCodeAt(2 * k + 1) << 8);
+      const at = j * NT + i;
+      HAS_COLOUR[at] = q !== 0 && j > 0 ? 1 : 0;   // ℓ = 0 is black
+      LOGC[at] = q === 0 || j === 0 ? floor : Math.max(floor, LOG_MIN + ((q - 1) / 65534) * (LOG_MAX - LOG_MIN));
+    }
   }
-  for (let i = 0; i < NT; i++) out[i * NE] = floor; // ℓ = 0 is black
-  return out;
-})();
-const HAS_COLOUR = (() => {
-  const bin = atob(CMAX_B64);
-  const out = new Uint8Array(NT * NE);
-  for (let k = 0; k < NT * NE; k++) out[k] = (bin.charCodeAt(2 * k) | bin.charCodeAt(2 * k + 1)) !== 0 ? 1 : 0;
-  for (let i = 0; i < NT; i++) out[i * NE] = 0;
-  return out;
-})();
-
-function logaddexp(a, b) {
-  if (a === -Infinity) return b;
-  if (b === -Infinity) return a;
-  return a > b ? a + Math.log1p(Math.exp(b - a)) : b + Math.log1p(Math.exp(a - b));
 }
 
-// G[k] = log Σ_{t=0}^{W-1} exp(U[k−t] − κ t), exact for k ≥ W − 1 (block decomposition, no subtraction)
-function windowLse(U, kappa, W) {
-  const m = U.length, G = new Float64Array(m), P = new Float64Array(m), Q = new Float64Array(m);
+// log(exp(a) + exp(b)). A term more than 40 below the other adds less than e⁻⁴⁰ ≈ 4·10⁻¹⁸ to it, below what a
+// double resolves, so it is left out without working out exp and log1p.
+function logaddexp(a, b) {
+  const d = a - b;
+  if (d > 40 || b === -Infinity) return a;
+  if (d < -40 || a === -Infinity) return b;
+  return d > 0 ? a + Math.log1p(Math.exp(-d)) : b + Math.log1p(Math.exp(d));
+}
+
+// G[k] = log Σ_{t=0}^{W-1} exp(U[k−t] − κ t) for k < m, exact for k ≥ W − 1 (block decomposition, no
+// subtraction), into G, with P and Q as scratch.
+function windowLse(U, m, kappa, W, G, P, Q) {
   for (let start = 0; start < m; start += W) {
     const end = Math.min(start + W, m);
     let run = -Infinity;
@@ -360,31 +364,43 @@ function windowLse(U, kappa, W) {
       for (let k = end - 1; k >= start; k--) Q[k] = run = logaddexp(U[k] - kappa * (end - 1 - k), run);
     }
   }
-  for (let k = 0; k < m; k++) {
-    const j = k % W;
+  for (let k = 0, j = 0; k < m; k++, j = j === W - 1 ? 0 : j + 1) {
     G[k] = j === W - 1 || k < W ? P[k] : logaddexp(P[k], Q[k - W + 1] - kappa * (j + 1));
   }
-  return G;
 }
 
-function hueEnvelope(logc, s) {
-  const out = new Float64Array(NT * NE);
-  const h = NT >> 1;
-  const kappa = ((K * (1 - s)) / s) * (THETA_STEP / TAU);
-  const ext1 = new Float64Array(NT + h), ext2 = new Float64Array(NT + h - 1), ur = new Float64Array(NT);
-  for (let j = 0; j < NE; j++) {
-    for (let i = 0; i < NT; i++) ur[i] = -logc[mod(-i, NT) * NE + j] / TAU;
-    for (let k = 0; k < NT + h; k++) ext1[k] = -logc[mod(k - h, NT) * NE + j] / TAU;
-    for (let k = 0; k < NT + h - 1; k++) ext2[k] = ur[mod(k - (h - 1), NT)];
-    const fwd = windowLse(ext1, kappa, h + 1);
-    const bwd = windowLse(ext2, kappa, h - 1);
-    for (let i = 0; i < NT; i++) {
-      const f = fwd[i + h];
-      const b = bwd[mod(-i - 1, NT) + h - 1] - kappa;
-      out[i * NE + j] = Math.min(-TAU * logaddexp(f, b), logc[i * NE + j]);
-    }
+const HALF = NT >> 1;
+const EXT1 = new Float64Array(NT + HALF), EXT2 = new Float64Array(NT + HALF);
+const FWD = new Float64Array(NT + HALF), BWD = new Float64Array(NT + HALF);
+const PB = new Float64Array(NT + HALF), QB = new Float64Array(NT + HALF);
+
+// The soft lower envelope over hue at hue strength s, capped by the gamut, for lightness column j: into out (NT).
+// The slope limit k = K (1 − s) / s per degree; at s = 1 there is none, every window covers the whole circle
+// once, and the envelope is one log-sum-exp.
+function envelopeColumn(j, s, out) {
+  const col = j * NT, h = HALF;
+  if (s >= 1) {
+    let top = -Infinity;
+    for (let i = 0; i < NT; i++) top = Math.max(top, -LOGC[col + i] / TAU);
+    let sum = 0;
+    for (let i = 0; i < NT; i++) sum += Math.exp(-LOGC[col + i] / TAU - top);
+    const env = -TAU * (top + Math.log(sum));
+    for (let i = 0; i < NT; i++) out[i] = Math.min(env, LOGC[col + i]);
+    return;
   }
-  return out;
+  const kappa = ((K * (1 - s)) / s) * (THETA_STEP / TAU);
+  // forwards: the window of h + 1 hues up to each hue; backwards: of h − 1 hues after it
+  for (let k = 0; k < NT + h; k++) EXT1[k] = -LOGC[col + (k < h ? k - h + NT : k - h)] / TAU;
+  for (let k = 0; k < NT + h - 1; k++) {
+    const r = k < h - 1 ? k - (h - 1) + NT : k - (h - 1);   // index into the reversed column
+    EXT2[k] = -LOGC[col + (r === 0 ? 0 : NT - r)] / TAU;
+  }
+  windowLse(EXT1, NT + h, kappa, h + 1, FWD, PB, QB);
+  windowLse(EXT2, NT + h - 1, kappa, h - 1, BWD, PB, QB);
+  for (let i = 0; i < NT; i++) {
+    const b = BWD[NT - 1 - i + h - 1] - kappa;
+    out[i] = Math.min(-TAU * logaddexp(FWD[i + h], b), LOGC[col + i]);
+  }
 }
 
 /** Default weights: chroma only, so S = 1 is the sRGB edge and every colour is reachable. */
@@ -403,62 +419,81 @@ function strengths([h, c, l]) {
   return [h / Math.max(h + c, l), l / Math.max(l + c, h)];
 }
 
+// The S = 1 surface of one weight setting: c₁ lightness column by lightness column, each worked out (and
+// stored) when first needed, so a surface holds only the columns in use. Each hue takes the larger of itself and
+// the next one, so narrow peaks survive the interpolation.
+class Surface {
+  constructor(sTh, sL) {
+    this.sTh = sTh;
+    this.sL = sL;
+    this.cols = new Array(NE).fill(null);    // c₁ at every hue, per lightness
+    this.logP = null;                          // the plateau of the lightness weight, per hue
+  }
+
+  // log c after the hue envelope, for column j, into out
+  envelope(j, out) {
+    if (this.sTh <= 0) out.set(LOGC.subarray(j * NT, j * NT + NT));
+    else envelopeColumn(j, this.sTh, out);
+  }
+
+  plateau() {
+    if (this.logP) return this.logP;
+    const lo = new Float64Array(NT).fill(Infinity), hi = new Float64Array(NT).fill(-Infinity), v = new Float64Array(NT);
+    for (let j = 0; j < NE; j++) {
+      if (ELL[j] < BAND[0] || ELL[j] > BAND[1]) continue;
+      this.envelope(j, v);
+      for (let i = 0; i < NT; i++) {
+        if (v[i] < lo[i]) lo[i] = v[i];
+        if (v[i] > hi[i]) hi[i] = v[i];
+      }
+    }
+    this.logP = new Float64Array(NT);
+    for (let i = 0; i < NT; i++) this.logP[i] = (1 - this.sL) * hi[i] + this.sL * lo[i];
+    return this.logP;
+  }
+
+  column(j) {
+    if (this.cols[j]) return this.cols[j];
+    const v = COLUMN, c1 = COLUMN_C1, col = j * NT;
+    this.envelope(j, v);
+    const logP = this.sL > 0 ? this.plateau() : null;
+    const x = clamp((100 - ELL[j]) / TOP_TAPER, 0, 1), taper = x * x * (3 - 2 * x);
+    for (let i = 0; i < NT; i++) {
+      if (!HAS_COLOUR[col + i]) { c1[i] = 0; continue; }
+      let w = v[i];
+      if (logP) {
+        const m = Math.min(w, logP[i]);
+        w = m - TAU * Math.log(Math.exp(-(w - m) / TAU) + Math.exp(-(logP[i] - m) / TAU));
+      }
+      c1[i] = Math.exp(Math.min(w, LOGC[col + i])) * taper;
+    }
+    const out = new Float64Array(NT);
+    for (let i = 0; i < NT; i++) out[i] = Math.max(c1[i], c1[i + 1 === NT ? 0 : i + 1]);
+    return (this.cols[j] = out);
+  }
+}
+const COLUMN = new Float64Array(NT), COLUMN_C1 = new Float64Array(NT);
+
 const SURFACES = new Map();
 let lastWeights = null, lastSurface = null;   // the last weights asked for, as given, so a run skips the key
 
 function surface(weights = DEFAULT_WEIGHTS) {
   if (lastWeights && weights && weights[0] === lastWeights[0] && weights[1] === lastWeights[1]
     && weights[2] === lastWeights[2] && weights.length === 3) return lastSurface;
-  const table = surfaceFor(weights);
-  lastWeights = weights ? [...weights] : null;
-  lastSurface = table;
-  return table;
-}
-
-function surfaceFor(weights) {
   const w = normaliseWeights(weights);
   const key = w.map((x) => x.toFixed(12)).join(',');
-  let table = SURFACES.get(key);
-  if (table) return table;
-  const [sTh, sL] = strengths(w);
-  const logc = LOGC;
-  const logct = sTh <= 0 ? logc : hueEnvelope(logc, sTh);
-  const c1 = new Float64Array(NT * NE);
-  const lo = new Float64Array(NT).fill(Infinity), hi = new Float64Array(NT).fill(-Infinity);
-  if (sL > 0) {
-    for (let i = 0; i < NT; i++) for (let j = 0; j < NE; j++) {
-      if (ELL[j] >= BAND[0] && ELL[j] <= BAND[1]) {
-        const v = logct[i * NE + j];
-        if (v < lo[i]) lo[i] = v;
-        if (v > hi[i]) hi[i] = v;
-      }
-    }
+  let s = SURFACES.get(key);
+  if (!s) {
+    s = new Surface(...strengths(w));
+    if (SURFACES.size > 32) SURFACES.delete(SURFACES.keys().next().value);
+    SURFACES.set(key, s);
   }
-  for (let i = 0; i < NT; i++) {
-    const logP = (1 - sL) * hi[i] + sL * lo[i];
-    for (let j = 0; j < NE; j++) {
-      const k = i * NE + j;
-      if (!HAS_COLOUR[k]) { c1[k] = 0; continue; }
-      let v = logct[k];
-      if (sL > 0) {
-        const m = Math.min(v, logP);
-        v = m - TAU * Math.log(Math.exp(-(v - m) / TAU) + Math.exp(-(logP - m) / TAU));
-      }
-      const x = clamp((100 - ELL[j]) / TOP_TAPER, 0, 1);
-      c1[k] = Math.exp(Math.min(v, logc[k])) * x * x * (3 - 2 * x);
-    }
-  }
-  table = new Float64Array(NT * NE); // each hue takes the larger of itself and its neighbour (keeps narrow peaks)
-  for (let i = 0; i < NT; i++) {
-    const n = ((i + 1) % NT) * NE;
-    for (let j = 0; j < NE; j++) table[i * NE + j] = Math.max(c1[i * NE + j], c1[n + j]);
-  }
-  if (SURFACES.size > 32) SURFACES.delete(SURFACES.keys().next().value);
-  SURFACES.set(key, table);
-  return table;
+  lastWeights = [...weights];
+  lastSurface = s;
+  return s;
 }
 
-function c1At(table, theta, ell) {
+function c1At(surf, theta, ell) {
   const t = mod(theta, 360) / THETA_STEP;
   const i0 = Math.floor(t) % NT, i1 = (i0 + 1) % NT, wt = t - Math.floor(t);
   const e = clamp(ell, 0, 100);
@@ -469,8 +504,8 @@ function c1At(table, theta, ell) {
   }
   const j0 = Math.max(0, Math.min(lo, NE - 2)), j1 = j0 + 1;
   const we = clamp((e - ELL[j0]) / (ELL[j1] - ELL[j0]), 0, 1);
-  return (1 - wt) * (1 - we) * table[i0 * NE + j0] + wt * (1 - we) * table[i1 * NE + j0]
-    + (1 - wt) * we * table[i0 * NE + j1] + wt * we * table[i1 * NE + j1];
+  const a = surf.column(j0), b = surf.column(j1);
+  return (1 - wt) * (1 - we) * a[i0] + wt * (1 - we) * a[i1] + (1 - wt) * we * b[i0] + wt * we * b[i1];
 }
 
 // --- conversions ------------------------------------------------------------
@@ -482,30 +517,79 @@ const inSrgb3 = (r, g, b, tol = 1e-3) => {
 const inSrgbLin = () => inSrgb3(LIN[0], LIN[1], LIN[2]);
 const fin01 = (x) => (Number.isFinite(x) ? clamp(x, 0, 1) : 0);
 
+// How far LIN lies inside sRGB (negative outside), as the fit below judges a colour of colourfulness c and
+// OKLab hue theta: inside, and, unless it is very weak, still of that hue to within 1°.
+function fitMargin(c, theta, tol = 1e-3) {
+  const r = LIN[0], g = LIN[1], b = LIN[2];
+  const top = Math.max(r, g, b);
+  const m = Math.min(Math.min(r, g, b) + tol * Math.max(top, 0), 1 + tol - top);
+  if (!(m >= 0)) return Number.isNaN(m) ? -1 : m;
+  return c >= 0.5 && Math.abs(wrap180(oklabHueOf(XYZ[0], XYZ[1], XYZ[2]) - theta)) >= 1 ? -1 : m;
+}
+
+// For a colour just outside sRGB: the largest colourfulness below c at the same hue and lightness that fits,
+// left in LIN. The Python package finds it by bisection from 0 to c; this searches between 0.998 c (or 0.98 c) and c by false
+// position (Illinois) to 10⁻⁹ of c (the bisection resolves 10⁻⁶), each step starting from the last hue solution. Where rays leave sRGB and come back in
+// (SPLIT), or if 0.98 c doesn't fit either, it bisects as the Python package does, since bisection can land on
+// another stretch.
+function fitInside(ell, c, theta) {
+  const split = theta >= SPLIT[0] && theta <= SPLIT[1] && ell <= SPLIT[2];
+  let gHi = fitMargin(c, theta), hHi = solvedHJ, sHi = solvedSlope;
+  let lo = 0.998 * c, hi = c, gLo = -1;
+  for (const f of split ? [] : [0.998, 0.98]) {   // usually just below c: the table's matrix was rounded
+    lo = f * c;
+    linearOf(ell, lo, theta, hHi, sHi);
+    gLo = fitMargin(lo, theta);
+    if (gLo >= 0) break;
+    hi = lo; gHi = gLo; hHi = solvedHJ; sHi = solvedSlope;
+  }
+  if (gLo >= 0) {
+    let hLo = solvedHJ, sLo = solvedSlope, kept = 0;
+    const linLo = [LIN[0], LIN[1], LIN[2]];
+    for (let i = 0; i < 40 && hi - lo > 1e-9 * c; i++) {
+      let m = lo + ((hi - lo) * gLo) / (gLo - gHi);
+      if (!(m > lo && m < hi)) m = (lo + hi) / 2;
+      linearOf(ell, m, theta, hLo, sLo);
+      const g = fitMargin(m, theta);
+      if (g >= 0) {
+        lo = m; gLo = g; hLo = solvedHJ; sLo = solvedSlope;
+        linLo[0] = LIN[0]; linLo[1] = LIN[1]; linLo[2] = LIN[2];
+        if (kept === 2) gHi /= 2;
+        kept = 2;
+      } else {
+        hi = m; gHi = g;
+        if (kept === 1) gLo /= 2;
+        kept = 1;
+      }
+    }
+    LIN.set(linLo);
+    return;
+  }
+  // bisection from 0 to c, as the Python package
+  linearOf(ell, 0, theta);
+  let best = [LIN[0], LIN[1], LIN[2]];
+  let a = 0, b = 1;
+  for (let i = 0; i < 20; i++) {
+    const mid = (a + b) / 2;
+    linearOf(ell, mid * c, theta);
+    if (fitMargin(mid * c, theta) >= 0) { best = [LIN[0], LIN[1], LIN[2]]; a = mid; } else b = mid;
+  }
+  LIN.set(best);
+}
+
 /** mHSL { h, s, l } to linear-light sRGB [r, g, b], 0–1. s and l are clamped, h wraps. */
 export function toLinear({ h, s, l }, weights) {
   const ell = ellOfL(clamp(l, 0, 100));
   const theta = thetaOfHue(h / 360);
   const c = clamp(s, 0, 1) * c1At(surface(weights), theta, ell);
   linearOf(ell, c, theta);
-  if (!inSrgbLin()) {
-    // rare points outside sRGB (near black, at the peaks of the primaries): lower the colourfulness at the same
-    // hue and lightness until the colour fits and keeps its hue, instead of clipping channels
-    linearOf(ell, 0, theta);
-    let lo = 0, hi = 1, best = [LIN[0], LIN[1], LIN[2]];
-    for (let i = 0; i < 20; i++) {
-      const mid = (lo + hi) / 2;
-      linearOf(ell, mid * c, theta);
-      let ok = inSrgbLin();
-      if (ok && mid * c >= 0.5) ok = Math.abs(wrap180(oklabHueOf(XYZ[0], XYZ[1], XYZ[2]) - theta)) < 1;
-      if (ok) { best = [LIN[0], LIN[1], LIN[2]]; lo = mid; } else hi = mid;
-    }
-    return best.map(fin01);
-  }
+  // rare points outside sRGB (near black, at the peaks of the primaries, and on the gamut edge, which the table
+  // holds as found with a rounded matrix): lower the colourfulness at the same hue and lightness until the colour
+  // fits and keeps its hue, instead of clipping channels
+  if (!inSrgbLin()) fitInside(ell, c, theta);
   return [fin01(LIN[0]), fin01(LIN[1]), fin01(LIN[2])];
 }
 
-/** mHSL { h, s, l } to gamma-encoded sRGB [r, g, b], 0–1. */
 export function toSrgb(hsl, weights) {
   const [r, g, b] = toLinear(hsl, weights);
   return [encode(r), encode(g), encode(b)];
