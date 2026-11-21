@@ -2,7 +2,7 @@
 
 This is a research project on colour spaces for colour pickers that follow perception. It defines two colour spaces:
 
-- **aLCh26** (appearance LCh, version 2026; LCh: lightness, chroma, hue): a device-independent space of lightness, colourfulness and hue, as a colour looks at a reference viewing condition. A hybrid of the lightness and colourfulness of CAM16 (colour appearance model 2016), the hue of OKLab (Björn Ottosson's perceptual colour space) and a [Helmholtz–Kohlrausch](https://en.wikipedia.org/wiki/Helmholtz%E2%80%93Kohlrausch_effect) correction of lightness.
+- **aLCh26** (appearance LCh, version 2026; LCh: lightness, chroma, hue): a device-independent space of lightness, colourfulness and hue, as a colour looks at a reference viewing condition. A hybrid of the lightness and colourfulness of CAM16 (colour appearance model 2016) and the hue of OKLab (Björn Ottosson's perceptual colour space).
 - **mHSL** (modulated HSL; HSL: hue, saturation, lightness): an HSL-like space for colour pickers, built on aLCh26 and bounded by sRGB (the standard RGB colour space of most displays; RGB: red, green, blue). H, S and L are each in [0, 1], plus three weights.
 
 The full definition, with every formula and constant, is in [colour-space.md](colour-space.md). How mHSL compares with HSL, HSLuv (HSL built on CIELUV, a colour space of the CIE, the International Commission on Illumination), Okhsl (HSL built on OKLab) and HCT (hue, chroma, tone) is in [comparison.md](comparison.md).
@@ -11,13 +11,13 @@ The full definition, with every formula and constant, is in [colour-space.md](co
 
 Hue and lightness can follow perception inside any gamut. Saturation can't. A gamut's edge is irregular, so saturation either fills the gamut or means the same colourfulness everywhere, never both. mHSL makes this a choice: **three weights (H, C, L)** decide whether saturation stays even across hue, even across lightness, or reaches the whole gamut. mHSL offers:
 
-- **Perceived lightness.** Colours at the same L look equally light, including the extra lightness of saturated colours (the Helmholtz–Kohlrausch effect). L steps like CIE L*.
+- **Perceptual lightness.** L steps like CIE L*, and colours at the same L have the same CAM16 lightness.
 - **Perceptually spaced hue.** H follows the Munsell hue circle, and a line of constant H keeps its hue through every lightness and saturation.
 - **Invertible.** Every coordinate converts to sRGB and back.
 
 # Why weights
 
-H and L can follow perception exactly: H the Munsell hue circle, L the lightness scale of greys, corrected for the Helmholtz–Kohlrausch effect. Neither depends on the gamut. S can't. It runs from grey (S = 0) to a 100 % mark, and that mark has to be set at every hue and lightness.
+H and L can follow perception exactly: H the Munsell hue circle, L the lightness scale of greys. Neither depends on the gamut. S can't. It runs from grey (S = 0) to a 100 % mark, and that mark has to be set at every hue and lightness.
 
 The gamut makes the 100 % mark a trade-off. An HSL-like box would ideally have three properties:
 
@@ -50,4 +50,6 @@ For instance, if you are only adjusting the saturation of a single colour, set  
 
 # Implementations
 
-TODO: python, js, glsl
+- **Python:** [py/](py/README.md), the `mhsl` package (NumPy only).
+
+TODO: js, glsl

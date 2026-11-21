@@ -1,0 +1,160 @@
+"""mHSL internals: the hue and lightness axes and the S = 1 surface c₁(θ, ℓ) for a weight setting.
+
+Angles θ are OKLab hue in degrees; ℓ is aLCh26 lightness (CAM16 J). H and L here are in [0, 1]; the public
+API scales them to degrees and 0–100. See colour-space.md, section "Saturation and the weights".
+"""
+from __future__ import annotations
+
+import json
+from functools import lru_cache
+from importlib import resources
+
+import numpy as np
+
+from . import alch26
+
+K = 0.004            # evenness across hue: largest change of log c₁ per degree at strength 0 -> ∞ ... 1 -> 0
+TAU = 0.01           # soft-minimum temperature, in log colourfulness
+TOP_TAPER = 0.5      # ℓ units below white over which c₁ falls to 0, so that L = 1 is white
+BAND = (25.0, 75.0)  # lightness band of the plateau
+
+
+def _data(name):
+    return resources.files("mhsl").joinpath("data", name)
+
+
+with _data("gamut_srgb.npz").open("rb") as f:
+    _d = np.load(f)
+    THETA = np.asarray(_d["theta"], float)           # 0, 0.25, … 359.75
+    ELL = np.asarray(_d["ell"], float)
+    CMAX = np.asarray(_d["cmax"], float)             # (θ, ℓ): largest colourfulness inside sRGB
+DTH = float(THETA[1] - THETA[0])
+
+# Munsell hue knots: OKLab hue angle -> H, piecewise linear and periodic
+_k = json.loads(_data("munsell_hue.json").read_text())
+_o = np.argsort(_k["theta"])
+_kt = np.asarray(_k["theta"], float)[_o]
+_kH = np.unwrap(np.asarray(_k["H"], float)[_o] * 2 * np.pi) / (2 * np.pi)
+KNOT_THETA = np.r_[_kt[-1] - 360, _kt, _kt[0] + 360]
+KNOT_H = np.r_[_kH[-1] - 1, _kH, _kH[0] + 1]
+
+# lightness: L = L* of the grey with the same ℓ, as a table of ℓ against L*
+_Ls = np.linspace(0, 100, 2001)
+_Yg = np.where(_Ls > 8, ((_Ls + 16) / 116) ** 3, _Ls / 903.2963)
+_ELL_G = alch26.from_xyz(np.outer(_Yg, alch26.WHITE))[0]
+_ELL_G[0] = 0.0
+
+
+def H_of_theta(theta):
+    t = np.asarray(theta, float) % 360
+    t = np.where(t < KNOT_THETA[1], t + 360, t)
+    return np.interp(t, KNOT_THETA, KNOT_H) % 1
+
+
+def theta_of_H(H):
+    h = np.asarray(H, float) % 1
+    h = np.where(h < KNOT_H[1], h + 1, h)
+    return np.interp(h, KNOT_H, KNOT_THETA) % 360
+
+
+def ell_of_L(L):
+    return np.interp(100 * np.asarray(L, float), _Ls, _ELL_G)
+
+
+def L_of_ell(ell):
+    return np.interp(np.asarray(ell, float), _ELL_G, _Ls) / 100
+
+
+# ---------------------------------------------------------------------------- weights
+def normalise_weights(w):
+    """Weights (hue, chroma, lightness), each in [0, 1], normalised to sum 1; all zero counts as equal."""
+    w = np.asarray(w if w is not None else (1, 1, 1), float)
+    if w.shape != (3,) or not np.isfinite(w).all() or (w < 0).any() or (w > 1).any():
+        raise ValueError("weights must be three numbers (hue, chroma, lightness), each between 0 and 1")
+    s = w.sum()
+    return np.full(3, 1 / 3) if s == 0 else w / s
+
+
+def strengths(w):
+    """Evenness strengths (s_θ, s_ℓ) from normalised weights (w_H, w_C, w_L)."""
+    w_H, w_C, w_L = w
+    return w_H / max(w_H + w_C, w_L), w_L / max(w_L + w_C, w_H)
+
+
+# ---------------------------------------------------------------------------- the surface
+def _window_lse(U, kappa, W):
+    """G[k] = log Σ_{t=0}^{W-1} exp(U[k-t] − κ t) along axis 0, for k ≥ W−1 (block decomposition, exact)."""
+    n, m = U.shape
+    nb = -(-n // W)
+    pad = np.full((nb * W - n, m), -np.inf)
+    B = np.concatenate([U, pad]).reshape(nb, W, m)
+    ramp = (kappa * np.arange(W))[None, :, None]
+    with np.errstate(invalid="ignore"):
+        P = np.logaddexp.accumulate(B + ramp, axis=1) - ramp                       # Σ_{s ≤ j} in the block
+        Q = np.logaddexp.accumulate((B + ramp)[:, ::-1], axis=1)[:, ::-1] - kappa * (W - 1)   # Σ_{s ≥ j}
+    G = P.copy()
+    j = np.arange(W - 1)
+    cross = Q[:-1, 1:, :] - (kappa * (j + 1))[None, :, None]                      # tail of the previous block
+    G[1:, :W - 1, :] = np.logaddexp(P[1:, :W - 1, :], cross)
+    return G.reshape(nb * W, m)[:n]
+
+
+def _hue_envelope(logc, s):
+    """Soft lower envelope over hue with slope limit k = K (1 − s) / s per degree (circular, exact)."""
+    n = logc.shape[0]
+    h = n // 2                                        # half circle in table steps; the opposite point once
+    kappa = K * (1 - s) / s * DTH / TAU               # decay per table step, in units of τ
+    u = -logc / TAU
+    fwd = _window_lse(np.concatenate([u[n - h:], u]), kappa, h + 1)[h:]          # t = 0 … h behind
+    ur = u[(-np.arange(n)) % n]                                                    # reversed
+    bwd = _window_lse(np.concatenate([ur[n - (h - 1):], ur]), kappa, h - 1)[h - 1:]
+    bwd = bwd[(-np.arange(n) - 1) % n] - kappa                                     # t = 1 … h − 1 ahead
+    return np.minimum(-TAU * np.logaddexp(fwd, bwd), logc)
+
+
+def _softmin2(a, b):
+    m = np.minimum(a, b)
+    return m - TAU * np.log(np.exp(-(a - m) / TAU) + np.exp(-(b - m) / TAU))
+
+
+@lru_cache(maxsize=32)
+def _surface(key):
+    s_th, s_l = strengths(np.array(key))
+    cmax = CMAX.copy()
+    cmax[:, 0] = 0.0
+    logc = np.log(np.maximum(cmax, 1e-6))
+    log_ct = logc if s_th <= 0 else _hue_envelope(logc, s_th)
+    if s_l > 0:
+        band = (ELL >= BAND[0]) & (ELL <= BAND[1])
+        lo, hi = log_ct[:, band].min(1), log_ct[:, band].max(1)
+        log_c1 = _softmin2(log_ct, ((1 - s_l) * hi + s_l * lo)[:, None])
+    else:
+        log_c1 = log_ct
+    c1 = np.where(cmax > 0, np.exp(np.minimum(log_c1, logc)), 0.0)
+    c1[:, 0] = 0.0
+    x = np.clip((100.0 - ELL) / TOP_TAPER, 0, 1)
+    c1 *= (x * x * (3 - 2 * x))[None, :]
+    # each hue cell takes the larger of itself and its neighbour, so peaks narrower than a cell survive
+    lookup = np.maximum(c1, np.roll(c1, -1, axis=0))
+    lookup.setflags(write=False)
+    return lookup
+
+
+def surface(weights):
+    """The S = 1 lookup table c₁(θ, ℓ) for a weight setting (built once per setting, then cached)."""
+    return _surface(tuple(np.round(normalise_weights(weights), 12)))
+
+
+def c1_at(table, theta, ell):
+    """Bilinear lookup of c₁ at OKLab hue θ (degrees) and lightness ℓ."""
+    n = table.shape[0]
+    t = (np.asarray(theta, float) % 360) / DTH
+    e = np.clip(np.asarray(ell, float), 0, 100)
+    i0 = np.floor(t).astype(int) % n
+    i1 = (i0 + 1) % n
+    wt = t - np.floor(t)
+    j1 = np.clip(np.searchsorted(ELL, e), 1, len(ELL) - 1)
+    j0 = j1 - 1
+    we = np.clip((e - ELL[j0]) / (ELL[j1] - ELL[j0]), 0, 1)
+    return ((1 - wt) * (1 - we) * table[i0, j0] + wt * (1 - we) * table[i1, j0]
+            + (1 - wt) * we * table[i0, j1] + wt * we * table[i1, j1])

@@ -18,7 +18,7 @@ This document defines aLCh26 (appearance LCh, version 2026; LCh: lightness, chro
 
 ## aLCh26
 
-aLCh26 is CAM16 (Li et al. 2017) at one reference viewing condition, with a corrected lightness and the hue angle taken from OKLab (Björn Ottosson's perceptual colour space). aLCh26 is fixed and has no weights, it describes every colour by its lightness ℓ, colourfulness c and hue angle θ. Its colourfulness c is absolute, the same quantity at every hue and lightness, so aLCh26 is not bounded by any gamut.
+aLCh26 is CAM16 (Li et al. 2017) at one reference viewing condition, with the hue angle taken from OKLab (Björn Ottosson's perceptual colour space). aLCh26 is fixed and has no weights, it describes every colour by its lightness ℓ, colourfulness c and hue angle θ. Its colourfulness c is absolute, the same quantity at every hue and lightness, so aLCh26 is not bounded by any gamut.
 
 | Viewing condition | Value |
 |---|---|
@@ -32,24 +32,7 @@ With complete adaptation, greys of the display have colourfulness exactly 0, and
 
 ### Lightness ℓ
 
-ℓ is CAM16 lightness J plus a correction for the Helmholtz–Kohlrausch effect: saturated colours look lighter than a grey of the same luminance. The correction is the published formula of Hellwig, Stolitzka & Fairchild (2022), applied to CAM16's J, chroma C and hue angle h (in degrees), scaled by a strength s_HK and faded out near black:
-
-
-```math
-\ell = J + s_{HK}\, g\!\left(\tfrac{J}{J_0}\right) f(h)\, C^{0.587}
-```
-
-```math
-f(h) = -0.160\cos h + 0.132\cos 2h - 0.405\sin h + 0.080\sin 2h + 0.792
-```
-
-```math
-g(x) = \begin{cases} x^2\,(3 - 2x) & x < 1 \\ 1 & x \ge 1 \end{cases}
-```
-
-with s_HK = 0.87 and J₀ = 30.
-
-The fade g removes the correction smoothly towards black. Because g is a smoothstep, ℓ has no kink at J₀, and ℓ still rises strictly with J (its slope is at least 1). Why this formula, this strength and this fade: see [Design decisions](#helmholtzkohlrausch-correction).
+ℓ is CAM16 lightness J. aLCh26 deliberately makes no correction for the Helmholtz–Kohlrausch effect, the extra lightness that saturated colours appear to have compared with a grey of the same luminance. A correction was built and tested, and on a display it made things worse; why it was dropped, and why the data behind it weren't used, is in [Design decisions](#no-helmholtzkohlrausch-correction).
 
 ### Colourfulness c and hue θ
 
@@ -58,12 +41,7 @@ The fade g removes the correction smoothly towards black. Because g is a smooths
 
 ### The inverse
 
-From (ℓ, c, θ) back to XYZ, two quantities are found numerically:
-
-1. **CAM16 hue h** such that the colour (J, M = c, h) has OKLab hue θ. Newton's method on h, with a numerical derivative and steps limited to 60°, to a tolerance of 10⁻⁷ degrees.
-2. **J from ℓ,** given C = c / F_L^0.25 and h. With k = s_HK f(h) C^0.587: where ℓ − k ≥ J₀, J = ℓ − k exactly. Below, J solves J + k g(J/J₀) = ℓ on [0, J₀], by Newton's method with bisection as a safeguard. The function is strictly increasing, so the solution is unique.
-
-Then CAM16's inverse gives XYZ. A grey (c = 0) needs neither step.
+From (ℓ, c, θ) back to XYZ, J = ℓ and M = c, and one quantity is found numerically: the **CAM16 hue h** such that the colour (J, M, h) has OKLab hue θ. Newton's method on h, with a numerical derivative and steps limited to 60°, to a tolerance of 10⁻⁷ degrees. Then CAM16's inverse gives XYZ. A grey (c = 0) needs no search.
 
 ## mHSL
 
@@ -81,9 +59,9 @@ so that H = 0 is 5R (OKLab 21.8°), H = 0.25 is 10Y, H = 0.5 is 5BG, and so on. 
 
 ### The lightness axis
 
-L is the CIE L* of the grey with the same lightness ℓ, divided by 100. For a colour with lightness ℓ, take the grey (on the D65 axis) whose ℓ is the same; its luminance Y gives L* by the CIE formula, and L = L*/100. In the other direction, L gives L*, L* gives the grey's Y, and the grey's ℓ is the target lightness. Greys have no Helmholtz–Kohlrausch increment, so this is a one-dimensional table of CAM16 J against L*, here with 2001 points.
+L is the CIE L* of the grey with the same lightness ℓ, divided by 100. For a colour with lightness ℓ, take the grey (on the D65 axis) whose ℓ is the same; its luminance Y gives L* by the CIE formula, and L = L*/100. In the other direction, L gives L*, L* gives the grey's Y, and the grey's ℓ is the target lightness. This is a one-dimensional table of CAM16 J against L*, here with 2001 points.
 
-So L = 0 is black, L = 1 is white, and [equal L steps are equal L* steps for greys](#lightness-scale). A chromatic colour gets the L of the grey that looks equally light to it.
+So L = 0 is black, L = 1 is white, and [equal L steps are equal L* steps for greys](#lightness-scale). A chromatic colour gets the L of the grey with the same CAM16 lightness.
 
 ### Saturation and the weights
 
@@ -166,28 +144,40 @@ The project started by trying to learn the geometry of colour space directly fro
 
 So aLCh26 builds on CAM16 instead of a learnt geometry: the open data come from too few observers for a learnt model to carry over to new data.
 
-### Helmholtz–Kohlrausch correction
+### No Helmholtz–Kohlrausch correction
 
-Tested on three classic sets of lightness matches, each pairing a chromatic colour with the grey that observers judged equally light. Error = predicted lightness of the colour minus that of its grey, in CAM16 J; bias / RMS (root mean square):
+Saturated colours look lighter than a grey of the same luminance. aLCh26 was first built with a correction for it, the published formula of Hellwig, Stolitzka & Fairchild (2022) on CAM16's lightness, scaled and faded out near black, and then without. The version without was kept.
+
+**What the correction does on the data.** Three classic sets of lightness matches pair a chromatic colour with the grey that observers judged equally light. Error = predicted lightness of the colour minus that of its grey, in CAM16 J; bias / RMS (root mean square):
 
 | | Fairchild & Pirrotta | Wyszecki 1967 | Sanders & Wyszecki |
 |---|---|---|---|
-| CAM16 J, no correction | −4.4 / 6.9 | −5.8 / 6.3 | −4.8 / 5.5 |
+| CAM16 J, no correction (used) | −4.4 / 6.9 | −5.8 / 6.3 | −4.8 / 5.5 |
 | published formula | +1.1 / 4.2 | −0.3 / 1.6 | +1.5 / 2.3 |
-| as used (strength 0.87, fade below J 30) | +0.2 / 4.3 | −1.0 / 1.8 | +0.7 / 1.6 |
 
 ![Predicted against observed Helmholtz–Kohlrausch effect for three data sets](assets/design-hk-scatter.png)
 
-Each point is one test colour: across, how much lighter observers saw it than a grey of the same CAM16 lightness; up, the correction. The diagonal would be perfect, the dashed line is no correction. Both versions follow the diagonal; the one used sits slightly lower, which suits Sanders & Wyszecki and fits Wyszecki 1967 slightly less well.
+Each point is one test colour: across, how much lighter observers saw it than a grey of the same CAM16 lightness; up, what the published correction predicts. The diagonal would be perfect; the dashed line is no correction, which aLCh26 uses.
 
-- **The published formula removes most of the error.** Applied to the original CAM16, it did as well as the revised model's own version, so it is used unchanged in form.
-- **The fade (post hoc).** None of the data are darker than J ≈ 21. Below that, the additive formula made dark saturated colours far too dark: at L = 0.1, the most colourful ring of the hue–saturation disc had a mean L* of 3.2 against the grey's 10. With the fade starting at J 30 it has 8.4. J₀ = 30 was chosen by eye; a higher J₀ would remove more of an effect that Fairchild & Pirrotta's data still show between J 21 and 50. The cost: the L steps of dark chromatic colours become less even (CV, coefficient of variation, on Munsell value 0.067 → 0.12).
-- **The strength (post hoc).** Fitted to each set separately, the best strength is 0.88, 0.99 and 0.74; 0.87 is their mean. A hue-dependent correction isn't supported: the three sets disagree about which hues are over- or underpredicted.
-- **Visual check.** On a self-luminous display, discs and ramps without any correction looked the most even. The data, from surface colours, say otherwise; this is unresolved.
+**Why these data weren't used:**
+- **Conditions unlike a screen.** The three sets are matches made between 1964 and 1991: Munsell papers under an illuminant (Fairchild & Pirrotta 1991), ceramic tiles (Wyszecki 1967) and coloured light fields of 10° at 20 cd/m² (Sanders & Wyszecki 1964). Two of them are surface colours, and all compare separate patches side by side, not colours on a self-luminous display within a picker.
+- **The one recent data set doesn't fit sRGB.** Zhang et al. (2023) measured on a laser display, but most of its 30 colours lie outside sRGB and its white luminance isn't given. Even the published formula misses its effect by 15 units, so it can't calibrate a correction for sRGB colours.
+- **The data don't agree on a correction.** Fitted to each set separately, the best strength of the published formula is 0.88, 0.99 and 0.74, and the sets disagree about which hues need more or less. None of them is darker than J ≈ 21, so near black any correction is an extrapolation; there it made dark saturated colours far too dark and had to be faded out by hand.
+- **On a display the correction made things worse.** With it, saturated colours in the renderings looked darker than greys of the same L: the grey centre of the hue–saturation discs looked lighter than the rim, at every strength between the published one and 0.5. Without it, discs and ramps looked the most even. This is the judgement of one observer on one display (the author of this project on his laptop), not a measurement, and it is the reason for the choice.
+
+![Hue–saturation discs at L = 0.5, mHSL without and with the Helmholtz–Kohlrausch correction](assets/design-hk-discs-L50.png)
+
+Hue–saturation discs at L = 0.5. The last two are mHSL at (1, 1, 0): without the correction, as used, and with the published correction applied unchanged. With it, the saturated rim is darker than the grey centre, so the centre stands out; without it, the disc is even.
+
+![Hue–saturation discs at L = 0.1, mHSL without and with the Helmholtz–Kohlrausch correction](assets/design-hk-discs-L10.png)
+
+The same at L = 0.1. Near black the published correction makes the rim almost black: its mean L* is about 3, against the grey's 10. Fading the correction out near black and lowering its strength to 0.87 reduced this but didn't remove it; the grey centre still stood out at every lightness.
 
 ![Saturation ramps at L = 0.5 for several Helmholtz–Kohlrausch strengths](assets/design-hk-strength-ramps.png)
 
-Saturation ramps from S = 1 to grey at L = 0.5, at strengths from 1 (published) to 0 (no correction), with HCT (hue, chroma, tone) for reference. The stronger the correction, the darker the saturated end, so that by the data it looks as light as the grey.
+Saturation ramps from S = 1 to grey at L = 0.5, with the correction at strength 1 (published) and 0.87 (tried), and without it (strength 0, used), with HCT (hue, chroma, tone) for reference. The stronger the correction, the darker the saturated end.
+
+**What dropping it changes.** L becomes the L* of the grey with the same CAM16 lightness. Lightness steps become as even as in the spaces built on L* (CV, coefficient of variation, on Munsell value 0.12 → 0.026; on OSA-UCS 0.156 → 0.143), and the steps of the L slider in CAM16-UCS become about twice as even. On the three lightness-match sets, mHSL's error rises to the level of HSLuv, Okhsl and HCT, none of which corrects for the effect either ([comparison](comparison.md#measures)).
 
 ### Hue
 
@@ -223,7 +213,7 @@ The same equally colourful hue circle at L = 0.6, spaced four ways. The dots are
 
 ### Lightness scale
 
-With L = ℓ / 100, equal L steps were uneven on Munsell value (CV 0.20). Spacing L like the L* of the grey with the same ℓ brought it to 0.067, close to the spaces built on L* (0.03). The taper at the top of c₁ makes L = 1 white at every H and S; before, S = 1 at L = 1 gave a pale tint.
+With L = ℓ / 100, equal L steps were uneven on Munsell value. Spacing L like the L* of the grey with the same ℓ makes them as even as in the spaces built on L* (CV 0.026). The taper at the top of c₁ makes L = 1 white at every H and S; before, S = 1 at L = 1 gave a pale tint.
 
 ### Saturation controls
 
@@ -240,9 +230,7 @@ The strengths s_θ and s_ℓ over all weight settings. Evenness across hue is fu
 | Constant | Value | Source |
 |---|---|---|
 | Viewing condition | D65, 100 cd/m², L_A 20, Y_b 20, average, D = 1 | [Viewing condition](#viewing-condition-and-gamut-edge) |
-| H–K (Helmholtz–Kohlrausch) formula | Hellwig, Stolitzka & Fairchild (2022) | [H–K correction](#helmholtzkohlrausch-correction) |
-| H–K strength s_HK | 0.87 | [H–K correction](#helmholtzkohlrausch-correction) |
-| H–K fade J₀ | 30 (CAM16 J) | [H–K correction](#helmholtzkohlrausch-correction) |
+| Lightness correction | none (no Helmholtz–Kohlrausch correction) | [Design decisions](#no-helmholtzkohlrausch-correction) |
 | Evenness across hue K | 0.004 per degree | [Saturation controls](#saturation-controls) |
 | Lightness band of the plateau | ℓ 25–75 | [Saturation controls](#saturation-controls) |
 | Soft-minimum temperature τ | 0.01 (log colourfulness) | design choice |
@@ -255,15 +243,15 @@ The strengths s_θ and s_ℓ over all weight settings. Evenness across hue is fu
 | Munsell hue knots | 40 angles | 
 | Grey lightness, ℓ against L* | 2001 points | 
 
-The gamut table depends on aLCh26. It has to be rebuilt whenever the viewing condition or the Helmholtz–Kohlrausch constants change.
+The gamut table depends on aLCh26. It has to be rebuilt whenever the viewing condition changes.
 
 ## References
 
 - **CAM16:** Li, C., Li, Z., Wang, Z., Xu, Y., Luo, M. R., Cui, G., Melgosa, M., Brill, M. H. & Pointer, M. (2017). Comprehensive color solutions: CAM16, CAT16, and CAM16-UCS. *Color Res. Appl.* 42(6), 703–718.
-- **Helmholtz–Kohlrausch correction:** Hellwig, L., Stolitzka, D. & Fairchild, M. D. (2022). *Color Res. Appl.* Implementation: [colour-science](https://colour.readthedocs.io/en/latest/_modules/colour/appearance/hellwig2022.html).
+- **Helmholtz–Kohlrausch correction (tested, not used):** Hellwig, L., Stolitzka, D. & Fairchild, M. D. (2022). *Color Res. Appl.* Implementation: [colour-science](https://colour.readthedocs.io/en/latest/_modules/colour/appearance/hellwig2022.html).
 - **OKLab:** Ottosson, B. (2020). [A perceptual color space for image processing](https://bottosson.github.io/posts/oklab/).
 - **Munsell renotation:** Newhall, S. M., Nickerson, D. & Judd, D. B. (1943). Final report of the O.S.A. subcommittee on the spacing of the Munsell colors. *JOSA* 33(7), 385–418.
-- **Helmholtz–Kohlrausch data:** Fairchild, M. D. & Pirrotta, E. (1991). *Color Res. Appl.* 16(6), 385–393. Wyszecki, G. (1967) and Sanders, C. L. & Wyszecki, G. (1964), as tabulated in Wyszecki & Stiles (1982), *Color Science*, 2nd ed.
+- **Helmholtz–Kohlrausch data:** Fairchild, M. D. & Pirrotta, E. (1991). *Color Res. Appl.* 16(6), 385–393. Wyszecki, G. (1967) and Sanders, C. L. & Wyszecki, G. (1964), as tabulated in Wyszecki & Stiles (1982), *Color Science*, 2nd ed. Zhang, S. et al. (2023). *Micromachines* 14(10), 1850.
 - **Constant hue:** Hung, P.-C. & Berns, R. S. (1995). *Color Res. Appl.* 20(5), 285–295. Ebner, F. & Fairchild, M. D. (1998). *Proc. SPIE* 3300, 107–117. Xiao, K., Wuerger, S., Fu, C. & Karatzas, D. (2011). *Color Res. Appl.* 36(5), 316–323.
 - **CIEDE2000:** Melgosa, M. et al. (2016). *JOSA A* 33(12), 2289.
 - **Colour-matching studies:** MacAdam, D. L. (1942). *JOSA* 32(5), 247–274. Brown, W. R. J. & MacAdam, D. L. (1949). *JOSA* 39(10), 808–834. Brown, W. R. J. (1957). *JOSA* 47(2), 137–143. Wyszecki, G. & Fielder, G. H. (1971). *JOSA* 61(9), 1135–1152.

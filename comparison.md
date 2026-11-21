@@ -21,8 +21,8 @@ HSLuv, Okhsl and mHSL give an HSL-like interface with perceptually meaningful li
 
 | | HSL | HSLuv | Okhsl | HCT | mHSL |
 |---|---|---|---|---|---|
-| Built on | sRGB, gamma-encoded | CIELUV | OKLab | CAM16 and CIE L* | aLCh26: CAM16, OKLab hue, Helmholtz–Kohlrausch lightness |
-| Lightness | mean of largest and smallest channel | CIE L* | OKLab lightness with a toe, close to L* | CIE L* (tone) | L* of the grey that looks equally light |
+| Built on | sRGB, gamma-encoded | CIELUV | OKLab | CAM16 and CIE L* | aLCh26: CAM16 lightness and colourfulness, OKLab hue |
+| Lightness | mean of largest and smallest channel | CIE L* | OKLab lightness with a toe, close to L* | CIE L* (tone) | L* of the grey with the same CAM16 lightness |
 | Hue | HSV (hue, saturation, value) hue | CIELUV hue angle | OKLab hue | CAM16 hue angle | OKLab hue, spaced by the Munsell hue circle |
 | Saturation | share of the channel range at that lightness | CIELUV chroma as a share of the gamut's maximum | OKLab chroma, mapped through fitted functions to look even | none (absolute chroma); here as a share of the gamut's maximum | CAM16 colourfulness as a share of a surface set by the weights, from the gamut edge to fully even |
 | Gamut boundary | built in | ray against six lines per lightness | fitted functions | searched numerically | precomputed table |
@@ -66,7 +66,7 @@ Angle H, radius S, at L = 0.5. H and S move, so mHSL is shown with (1, 1, 0). HS
 
 ![Hue–saturation discs at L = 0.1](assets/hue-saturation-discs-L10.png)
 
-At L = 0.1. Near black the gamut holds little colour. mHSL's discs are darker and duller than HSLuv's or HCT's here, for two reasons: evenness lowers the strong hues towards the weak ones, and the Helmholtz–Kohlrausch correction makes saturated colours at the same L physically a little darker.
+At L = 0.1. Near black the gamut holds little colour. mHSL's discs are duller than HSLuv's or HCT's here, because evenness lowers the strong hues towards the weak ones.
 
 ![Hue–saturation discs at L = 0.9](assets/hue-saturation-discs-L90.png)
 
@@ -88,7 +88,7 @@ Each ramp runs from black to white at full saturation, at the hue of the same pu
 
 ![Saturation ramps from S = 1 to grey at L = 0.5](assets/saturation-ramps-L50.png)
 
-From S = 1 (left) to grey (right) at L = 0.5, at the same hues and angles as the lightness ramps. Only S moves, so mHSL is shown with the chroma weight (0, 1, 0), which reaches the gamut edge like the others. HSL's ramps change lightness along the way. In HSLuv, Okhsl and HCT the saturated end has the grey's luminance, so by the Helmholtz–Kohlrausch effect it should look lighter than the grey. mHSL darkens it so that, according to the data, it looks as light. On a display the difference can look smaller than the data predict (see [Summary](#summary)). The balanced setting starts less colourful, so its ramps are short.
+From S = 1 (left) to grey (right) at L = 0.5, at the same hues and angles as the lightness ramps. Only S moves, so mHSL is shown with the chroma weight (0, 1, 0), which reaches the gamut edge like the others. HSL's ramps change lightness along the way. In HSLuv, Okhsl, HCT and mHSL the saturated end keeps the grey's lightness; none of them corrects for the Helmholtz–Kohlrausch effect (for mHSL, see [colour-space.md](colour-space.md#no-helmholtzkohlrausch-correction)). The balanced setting starts less colourful, so its ramps are short.
 
 ![Saturation ramps at L = 0.3](assets/saturation-ramps-L30.png)
 
@@ -106,14 +106,14 @@ Medians over a grid of 360 hues, 20 saturations and 19 lightnesses. mHSL is give
 
 | | HSL | HSLuv | Okhsl | HCT | mHSL |
 |---|---|---|---|---|---|
-| Helmholtz–Kohlrausch: L(test) − L(grey), RMS (root mean square); Fairchild & Pirrotta / Wyszecki 1967 / Sanders & Wyszecki | 11.7 / 13.0 / 12.7 | 7.2 / 5.5 / 6.0 | 7.1 / 5.6 / 5.2 | 7.2 / 5.5 / 6.0 | **4.2 / 1.7 / 1.4** |
+| Helmholtz–Kohlrausch: L(test) − L(grey), RMS (root mean square); Fairchild & Pirrotta / Wyszecki 1967 / Sanders & Wyszecki | 11.7 / 13.0 / 12.7 | 7.2 / 5.5 / 6.0 | 7.1 / 5.6 / 5.2 | 7.2 / 5.5 / 6.0 | 7.3 / 5.6 / 5.3 |
 | Constant hue, median drift: Hung & Berns / Ebner & Fairchild | 8.1° / 3.7° | 6.1° / 3.6° | **3.8° / 2.9°** | 5.9° / 4.3° | **3.8° / 2.9°** |
 | Constant hue, median drift: Xiao 2011 (independent of all)† | 2.8° | 2.9° | 3.5° | 3.5° | 3.6° |
-| Munsell value steps, CV | 0.31 | **0.03** | 0.04 | **0.03** | 0.12 |
-| Munsell chroma steps, CV | 0.61 | 0.66 | 6.4 | 0.60 | **0.49** (0, 0, 1) – 0.80 (1, 0, 0) |
-| OSA-UCS (Uniform Color Scales of the Optical Society of America) lightness steps, CV | 0.16 | 0.14 | **0.14** | 0.14 | 0.16 |
+| Munsell value steps, CV | 0.31 | **0.03** | 0.04 | **0.03** | **0.03** |
+| Munsell chroma steps, CV | 0.61 | 0.66 | 6.4 | 0.60 | **0.41** (1, 0, 1) – 0.62 (0, 1, 0) |
+| OSA-UCS (Uniform Color Scales of the Optical Society of America) lightness steps, CV | 0.16 | 0.14 | **0.14** | 0.14 | 0.14 |
 
-OKLab's hue was fitted to Hung & Berns and Ebner & Fairchild, so Okhsl and mHSL have a home advantage there. HSLuv and HCT have one on Munsell value, because L* comes from it.
+None of the five spaces corrects for the Helmholtz–Kohlrausch effect, so all of them treat saturated colours as no lighter than greys of the same L; the first row shows how far that is from the classic lightness-match data. mHSL leaves the correction out deliberately ([why](colour-space.md#no-helmholtzkohlrausch-correction)). OKLab's hue was fitted to Hung & Berns and Ebner & Fairchild, so Okhsl and mHSL have a home advantage there. HSLuv, HCT and mHSL have one on Munsell value, because L* comes from it.
 
 † Drift is the spread, in each space's own hue angle, of the colours that observers set to the same hue. A degree is a different perceived step in each space, so the spaces' numbers aren't strictly comparable. On Xiao's data the value is the median over only four unique hues, the differences are under one degree, and they weren't tested for significance. HSL's lowest value doesn't show that it keeps hue better.
 
@@ -121,43 +121,42 @@ OKLab's hue was fitted to Hung & Berns and Ebner & Fairchild, so Okhsl and mHSL 
 
 | | HSL | HSLuv | Okhsl | HCT | mHSL |
 |---|---|---|---|---|---|
-| Lightness range around the hue circle, at fixed S and L | 33.0 | 8.7 | 7.3 | 8.2 | **0.0** |
-| Lightness range along S | 10.9 | 3.7 | 3.5 | 4.3 | **0.0** |
+| Lightness range around the hue circle, at fixed S and L | 37.2 | 3.7 | 0.5 | 3.7 | **0.0** |
+| Lightness range along S | 9.4 | 1.0 | 0.1 | 1.0 | **0.0** |
 | Hue drift along S | 4.5° | 2.4° | 0.06° | 5.8° | **≤ 0.03°** |
 | Colourfulness at S = 1 around the circle, least / most | 0.49 | 0.35 | 0.50 | 0.35 | 0.37 (0, 1, 0) – **1.00** (1, 0, 0), (1, 0, 1) |
-| Colourfulness at S = 1 across L 0.25–0.75, least / most | 0.64 | 0.51 | 0.51 | 0.51 | 0.50 (1, 0, 0) – **0.86** (0, 0, 1), (1, 0, 1) |
-| Hue steps along H, CV of ΔE′ | 0.36 | 0.49 | **0.17** | 0.31 | 0.40 (1, 0, 0) – 0.72 (0, 1, 0) |
-| Lightness steps along L, CV of ΔE′ | 0.28 | **0.04** | 0.05 | **0.04** | 0.08 (1, 0, 1) – 0.16 (1, 1, 0) |
+| Colourfulness at S = 1 across L 0.25–0.75, least / most | 0.64 | 0.51 | 0.51 | 0.51 | 0.51 (0, 1, 0) – **0.86** (1, 0, 1) |
+| Hue steps along H, CV of ΔE′ | 0.36 | 0.49 | **0.17** | 0.31 | 0.40 (1, 0, 0) – 0.58 (0, 1, 0) |
+| Lightness steps along L, CV of ΔE′ | 0.28 | **0.04** | 0.05 | **0.04** | **0.04** (1, 0, 1) – 0.07 (1, 1, 0) |
 
 **Reach and mathematics:**
 
 | | HSL | HSLuv | Okhsl | HCT | mHSL |
 |---|---|---|---|---|---|
-| sRGB reachable with S ≤ 1.02 | 0.97* | **1.00** | **1.00** | 0.98 | **1.00** (0, 1, 0) – 0.09 (1, 0, 1) |
-| Largest step between neighbouring hues, ΔE′ | 1.8 | 4.9 | 4.7 | 4.7 | 0.8 (1, 0, 1) – 8.4 (0, 1, 0) |
-| Round trip, largest S error | 0.0017 | 0.0005 | 0.0017 | 0.0004 | 0.0001 – 0.027 (0, 1, 0) |
+| sRGB reachable with S ≤ 1.02 | 0.97* | **1.00** | **1.00** | 0.98 | **1.00** (0, 1, 0) – 0.11 (1, 0, 1) |
+| Largest step between neighbouring hues, ΔE′ | 1.8 | 4.9 | 4.7 | 4.7 | 0.9 (1, 0, 1) – 8.7 (0, 1, 0) |
+| Round trip, largest S error | 0.0017 | 0.0005 | 0.0017 | 0.0004 | 0.0001 – 0.033 (0, 1, 0) |
 | S = 0 is an exact sRGB grey | yes | yes | yes | no | yes |
 
 \* 1.00 by construction; the measure gives 0.97 because colour libraries differ slightly.
 
 ## Summary
 
-mHSL's strengths come from two things the other spaces don't have: a lightness that counts the extra lightness of saturated colours, and weights that let saturation be even instead of always reaching the gamut edge. Its weaknesses come mostly from the same two things: the lightness correction is the least certain part, and evenness costs reach. On hue it is level with Okhsl, whose hue it shares.
+mHSL's strength is its weights: they let saturation be even across hue and lightness instead of always reaching the gamut edge, while hue and lightness stay perceptual at every setting. Its main weakness is the other side of that: evenness costs reach. On lightness it is level with the spaces built on L*, and on hue with Okhsl, whose hue it shares.
 
 Where mHSL does better:
-- **Equal lightness for colours that look equally light.** On three sets of human lightness matches, mHSL's L is off by an RMS of 1.4–4.2 (in units of L × 100); HSLuv, Okhsl and HCT by 5.2–7.2, HSL by 11.7–13.0. They treat saturated colours as darker than they look, because they ignore the Helmholtz–Kohlrausch effect.
 - **Saturation that means the same colourfulness, if you want it.** With the hue weight, every hue at the same S and L is equally colourful (ratio of least to most colourful hue 1.00, against 0.35–0.50 for the others). With the lightness weight, S keeps its colourfulness along L (0.86 against 0.50–0.64).
-- **Even saturation steps on Munsell chroma.** At (0, 0, 1), equal S steps follow Munsell's equal chroma steps more evenly than any other space tested (CV 0.49, against 0.60–0.66 for HSL, HSLuv and HCT; Okhsl's mapping near grey gives 6.4).
+- **Even saturation steps on Munsell chroma.** With weight on lightness, equal S steps follow Munsell's equal chroma steps more evenly than any other space tested (CV 0.41 at (1, 0, 1) and (0, 0, 1), against 0.60–0.66 for HSL, HSLuv and HCT; Okhsl's mapping near grey gives 6.4).
+- **Even lightness steps,** level with the spaces built on L*: CV 0.03 on Munsell value, like HSLuv and HCT.
 - **A choice of trade-off.** At (0, 1, 0), mHSL reaches all of sRGB, as HSLuv and Okhsl do. The other settings give up reach for evenness, by an amount the user sets.
 - **Pure sliders and exact greys.** Moving S changes neither hue nor lightness at any weight setting, and S = 0 is an exact sRGB grey.
 
 Where it does worse:
-- **The Helmholtz–Kohlrausch correction is the least secure part.** Its strength (0.87) and its fade near black were chosen after seeing the data and the renderings. The data come from surface colours; on a display, the uncorrected version can look more even.
+- **No Helmholtz–Kohlrausch correction.** Like HSLuv, Okhsl and HCT, mHSL treats saturated colours as no lighter than greys of the same L. The classic lightness-match data disagree (RMS 5.3–7.3 in units of L × 100), but on a display the correction made the renderings look worse, so it was left out ([why](colour-space.md#no-helmholtzkohlrausch-correction)).
 - **Hue constancy:** mHSL uses OKLab's hue, so it keeps hue as well as Okhsl and no better, with some lightness-dependent drift in yellow, green and blue. On the one data set that none of the spaces was built from, no space shows a clear advantage.
-- **Even lightness steps:** spaces built on CIE L* step more evenly on Munsell value (CV 0.03 against 0.12) and slightly more evenly on OSA-UCS. Most of mHSL's unevenness comes from fading the Helmholtz–Kohlrausch correction near black.
 - **Even hue steps in colour difference:** mHSL spaces H by Munsell's equal-appearing hue steps, which differ from equal colour-difference steps (CV 0.40 against 0.17 for Okhsl).
-- **Reach, when weighted:** evenness costs reach, down to 9 % of sRGB at (1, 0, 1).
-- **Sharp steps at the primaries.** At (0, 1, 0), S = 1 follows sRGB's narrow peaks at the primaries, with the largest hue step of all spaces (ΔE′ 8.4) and, at the blue primary, a round-trip error in S of up to 0.03 at a few points. Any weight on hue smooths this.
+- **Reach, when weighted:** evenness costs reach, down to 11 % of sRGB at (1, 0, 1).
+- **Sharp steps at the primaries.** At (0, 1, 0), S = 1 follows sRGB's narrow peaks at the primaries, with the largest hue step of all spaces (ΔE′ 8.7) and, at the blue primary, a round-trip error in S of up to 0.03 at a few points. Any weight on hue smooths this.
 - **Computation:** a numerical inverse and a 1440 × 541 table, against closed forms for HSL and HSLuv.
 - **One viewing condition, one gamut:** aLCh26 is defined for D65 (the CIE's standard daylight illuminant) at one reference condition, mHSL for sRGB only.
 
