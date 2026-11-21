@@ -126,7 +126,7 @@ To keep the original colour, keep the original object. With `{ clamp: false }`, 
 
 # Functions
 
-The colour object is built on these functions. They work on plain numbers and arrays, which makes them the faster choice for many colours at once, for example a whole plane pixel by pixel: about 2 µs per colour into sRGB and under 1 µs back. The S = 1 surface is built once per weight setting, in up to about 0.15 s, and then cached. Import them by name.
+The colour object is built on these functions. They work on plain numbers and arrays, which makes them the faster choice for many colours at once, for example a whole plane pixel by pixel: about 0.8 µs per colour into sRGB and 0.3 µs back, in Node 24 on an Apple M5 Max. The S = 1 surface is built once per weight setting and then cached. That takes about 0.15 s for a setting with hue weight and about 0.01 s for one without. Import them by name.
 
 ```js
 import { toSrgb, fromSrgb } from './mhsl.js';
@@ -205,7 +205,7 @@ type Channels = { r: number; g: number; b: number };
 
 # Accuracy and tests
 
-The module matches the Python package in [py/](../py/README.md) to within 10⁻³ in s and 5 × 10⁻⁴ in sRGB. The gamut table is stored as 16-bit logarithms, with a relative error of at most 6 × 10⁻⁵. [tools/build-table.py](./tools/build-table.py) writes the table from the Python package's data, and [tools/make-golden.py](./tools/make-golden.py) writes the reference values the tests compare against. `npm test` first rebuilds `mhsl.min.js` with [esbuild](https://esbuild.github.io/) (`npm run build`), then runs the tests on both files. Run them with:
+The module matches the Python package in [py/](../py/README.md) to within 10⁻³ in s and 5 × 10⁻⁴ in sRGB. A round trip from sRGB to mHSL and back returns every colour the weights reach to within 2 × 10⁻¹¹. The gamut table is stored as 16-bit logarithms, with a relative error of at most 6 × 10⁻⁵. [tools/build-table.py](./tools/build-table.py) writes the table from the Python package's data, and [tools/make-golden.py](./tools/make-golden.py) writes the reference values the tests compare against. `npm test` first rebuilds `mhsl.min.js` with [esbuild](https://esbuild.github.io/) (`npm run build`), then runs the tests on both files. Run them with:
 
 ```bash
 cd js && npm install && npm test

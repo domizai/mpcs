@@ -99,26 +99,48 @@ const decompress = (x) => {
 const achromatic = (r, g, b) => (2 * r + g + b / 20 - 0.305) * N_BB;
 const A_W = achromatic(...RGB_W.map((x, i) => compress(D_RGB[i] * x)));
 
-function cam16JM(xyz) {
-  const rgb = mul3(M16, xyz.map((x) => 100 * x));
-  const [r, g, b] = rgb.map((x, i) => compress(D_RGB[i] * x));
+// The hot paths below work on plain numbers, without arrays, and hand results over in these variables and
+// in scratch arrays, so that a conversion allocates as little as possible.
+const [[M00, M01, M02], [M10, M11, M12], [M20, M21, M22]] = M16;
+const [[I00, I01, I02], [I10, I11, I12], [I20, I21, I22]] = M16_INV;
+const [[O00, O01, O02], [O10, O11, O12], [O20, O21, O22]] = OK_M1;
+const [, [Q10, Q11, Q12], [Q20, Q21, Q22]] = OK_M2;
+const [DR, DG, DB] = D_RGB;
+const F_L4 = F_L ** 0.25;
+const CZ = SUR_C * Z;
+const XYZ = new Float64Array(3);        // result of xyzOf
+
+let outJ = 0, outM = 0;                 // result of cam16Forward
+function cam16Forward(x, y, z) {
+  const r = compress(DR * 100 * (M00 * x + M01 * y + M02 * z));
+  const g = compress(DG * 100 * (M10 * x + M11 * y + M12 * z));
+  const b = compress(DB * 100 * (M20 * x + M21 * y + M22 * z));
   const a = r - (12 * g) / 11 + b / 11;
   const bb = (r + g - 2 * b) / 9;
-  const h = mod(Math.atan2(bb, a) / DEG, 360);
-  const et = (Math.cos(2 + h * DEG) + 3.8) / 4;
-  const J = 100 * spow(achromatic(r, g, b) / A_W, SUR_C * Z);
+  const et = (Math.cos(2 + Math.atan2(bb, a)) + 3.8) / 4;
+  const J = 100 * spow(achromatic(r, g, b) / A_W, CZ);
   const den = r + g + (21 * b) / 20;
   const t = den !== 0 ? ((50000 / 13) * N_C * N_CB * et * Math.hypot(a, bb)) / den : 0;
-  const C = spow(t, 0.9) * spow(J / 100, 0.5) * T_FACTOR;
-  return [J, C * F_L ** 0.25];
+  outJ = J;
+  outM = spow(t, 0.9) * spow(J / 100, 0.5) * T_FACTOR * F_L4;
 }
 
-function cam16Inverse(J, M, h) {
-  const C = M / F_L ** 0.25;
-  const t = spow(C / (Math.sqrt(Math.max(J, 1e-16) / 100) * T_FACTOR), 1 / 0.9);
+function cam16JM(xyz) {
+  cam16Forward(xyz[0], xyz[1], xyz[2]);
+  return [outJ, outM];
+}
+
+// The parts of the CAM16 inverse that don't depend on hue, for lightness J and colourfulness M.
+let preT = 0, preP2 = 0;
+function cam16Pre(J, M) {
+  preT = spow(M / F_L4 / (Math.sqrt(Math.max(J, 1e-16) / 100) * T_FACTOR), 1 / 0.9);
+  preP2 = (A_W * spow(J / 100, 1 / CZ)) / N_BB + 0.305;
+}
+
+// The rest of the CAM16 inverse, for CAM16 hue h (degrees), into XYZ.
+function cam16Post(h) {
+  const t = preT, p2 = preP2;
   let a = 0, b = 0;
-  const A = A_W * spow(J / 100, 1 / (SUR_C * Z));
-  const p2 = A / N_BB + 0.305;
   if (t !== 0) {
     const et = (Math.cos(2 + h * DEG) + 3.8) / 4;
     const p1 = ((50000 / 13) * N_C * N_CB * et) / t;
@@ -133,47 +155,120 @@ function cam16Inverse(J, M, h) {
       b = (a * s) / co;
     }
   }
-  const ra = (460 * p2 + 451 * a + 288 * b) / 1403;
-  const ga = (460 * p2 - 891 * a - 261 * b) / 1403;
-  const ba = (460 * p2 - 220 * a - 6300 * b) / 1403;
-  const rgb = [ra, ga, ba].map((x, i) => decompress(x) / D_RGB[i]);
-  return mul3(M16_INV, rgb).map((x) => x / 100);
+  const r = decompress((460 * p2 + 451 * a + 288 * b) / 1403) / DR;
+  const g = decompress((460 * p2 - 891 * a - 261 * b) / 1403) / DG;
+  const bl = decompress((460 * p2 - 220 * a - 6300 * b) / 1403) / DB;
+  XYZ[0] = (I00 * r + I01 * g + I02 * bl) / 100;
+  XYZ[1] = (I10 * r + I11 * g + I12 * bl) / 100;
+  XYZ[2] = (I20 * r + I21 * g + I22 * bl) / 100;
 }
 
-function oklabHue(xyz) {
-  const lms = mul3(OK_M1, xyz).map((x) => spow(x, 1 / 3));
-  const [, a, b] = mul3(OK_M2, lms);
-  return mod(Math.atan2(b, a) / DEG, 360);
+function cam16Inverse(J, M, h) {
+  cam16Pre(J, M);
+  cam16Post(h);
+  return [XYZ[0], XYZ[1], XYZ[2]];
+}
+
+function oklabHueOf(x, y, z) {
+  const l = Math.cbrt(O00 * x + O01 * y + O02 * z);
+  const m = Math.cbrt(O10 * x + O11 * y + O12 * z);
+  const s = Math.cbrt(O20 * x + O21 * y + O22 * z);
+  return mod(Math.atan2(Q20 * l + Q21 * m + Q22 * s, Q10 * l + Q11 * m + Q12 * s) / DEG, 360);
+}
+
+const oklabHue = (xyz) => oklabHueOf(xyz[0], xyz[1], xyz[2]);
+
+// aLCh26 (l, c, h) into XYZ. CAM16's own hue is solved for so that the colour has OKLab hue h, by the secant
+// method: each step inverts CAM16 once and learns the slope of OKLab hue against CAM16 hue from the last step.
+const HUE_TOL = 1e-10;                  // degrees
+
+// Where the search starts: CAM16 hue minus OKLab hue and the slope between them, for OKLab hues 0°, 1°, …, at a
+// middling lightness and colourfulness. They change little with lightness and colourfulness, so this saves
+// most of the steps. Filled once, at load.
+const START = new Float64Array(361), START_SLOPE = new Float64Array(361);
+
+function xyzOf(l, c, h) {
+  const theta = mod(h, 360);
+  if (c <= 1e-9) {
+    cam16Pre(l, 0);
+    cam16Post(theta);
+    return;
+  }
+  cam16Pre(l, c);
+  const k = Math.floor(theta), f = theta - k;
+  let hJ = mod(theta + START[k] + f * (START[k + 1] - START[k]), 360);
+  let slope = START_SLOPE[k] + f * (START_SLOPE[k + 1] - START_SLOPE[k]) || 1, prevH = 0, prevErr = 0;
+  for (let i = 0; i < 40; i++) {
+    cam16Post(hJ);
+    const err = wrap180(oklabHueOf(XYZ[0], XYZ[1], XYZ[2]) - theta);
+    if (Math.abs(err) < HUE_TOL) break;
+    if (i > 0) {
+      const dh = wrap180(hJ - prevH);
+      const s = dh !== 0 ? (err - prevErr) / dh : 0;
+      if (s > 0.05 && s < 20) slope = s;
+    }
+    prevH = hJ;
+    prevErr = err;
+    hJ = mod(hJ - clamp(err / slope, -60, 60), 360);
+  }
+  if (l < 0) XYZ.fill(NaN);
+}
+
+{
+  START_SLOPE.fill(1);
+  const hues = new Float64Array(361);
+  for (let k = 0; k <= 360; k++) {
+    xyzOf(50, 30, k);                           // START is still all zero: a cold start
+    // the CAM16 hue of the solution, read back from its colour
+    const x = XYZ[0], y = XYZ[1], z = XYZ[2];
+    const r = compress(DR * 100 * (M00 * x + M01 * y + M02 * z));
+    const g = compress(DG * 100 * (M10 * x + M11 * y + M12 * z));
+    const b = compress(DB * 100 * (M20 * x + M21 * y + M22 * z));
+    hues[k] = mod(Math.atan2((r + g - 2 * b) / 9, r - (12 * g) / 11 + b / 11) / DEG, 360);
+  }
+  for (let k = 0; k <= 360; k++) START[k] = wrap180(hues[k] - k);
+  for (let k = 0; k <= 360; k++) {
+    const d = 1 + (START[Math.min(k + 1, 360)] - START[Math.max(k - 1, 0)]) / (Math.min(k + 1, 360) - Math.max(k - 1, 0));
+    START_SLOPE[k] = d > 0.05 ? 1 / d : 1;    // OKLab hue against CAM16 hue
+  }
 }
 
 /** CIE XYZ (white Y = 1, D65) to aLCh26 { l, c, h }. */
 export function alchFromXyz(xyz) {
-  const [J, M] = cam16JM(xyz);
-  return { l: J, c: M, h: oklabHue(xyz) };
+  const [x, y, z] = xyz;
+  cam16Forward(x, y, z);
+  return { l: outJ, c: outM, h: oklabHueOf(x, y, z) };
 }
 
 /** aLCh26 { l, c, h } to CIE XYZ (white Y = 1). NaN where no real colour has these coordinates. */
 export function alchToXyz({ l, c, h }) {
-  const theta = mod(h, 360);
-  if (c <= 1e-9) return cam16Inverse(l, 0, theta);
-  let hJ = theta; // CAM16's own hue, solved so that the OKLab hue is theta
-  for (let i = 0; i < 30; i++) {
-    const t0 = oklabHue(cam16Inverse(l, c, hJ));
-    const err = wrap180(t0 - theta);
-    if (Math.abs(err) < 1e-7) break;
-    let slope = wrap180(oklabHue(cam16Inverse(l, c, hJ + 0.25)) - t0) / 0.25;
-    if (!Number.isFinite(slope) || slope <= 0.05) slope = 1;
-    hJ = mod(hJ - clamp(err / slope, -60, 60), 360);
-  }
-  if (l < 0) return [NaN, NaN, NaN];
-  return cam16Inverse(l, c, hJ);
+  xyzOf(l, c, h);
+  return [XYZ[0], XYZ[1], XYZ[2]];
+}
+
+const [[R00, R01, R02], [R10, R11, R12], [R20, R21, R22]] = RGB_TO_XYZ;
+const [[X00, X01, X02], [X10, X11, X12], [X20, X21, X22]] = XYZ_TO_RGB;
+const LIN = new Float64Array(3);        // result of linearOf
+
+// aLCh26 (l, c, h) into linear-light sRGB, unclipped.
+function linearOf(l, c, h) {
+  xyzOf(l, c, h);
+  const [x, y, z] = XYZ;
+  LIN[0] = X00 * x + X01 * y + X02 * z;
+  LIN[1] = X10 * x + X11 * y + X12 * z;
+  LIN[2] = X20 * x + X21 * y + X22 * z;
 }
 
 /** Linear-light sRGB [r, g, b] to aLCh26. */
-export const alchFromLinear = (rgb) => alchFromXyz(mul3(RGB_TO_XYZ, rgb));
+export function alchFromLinear([r, g, b]) {
+  return alchFromXyz([R00 * r + R01 * g + R02 * b, R10 * r + R11 * g + R12 * b, R20 * r + R21 * g + R22 * b]);
+}
 
 /** aLCh26 to linear-light sRGB, unclipped: values outside 0–1 lie outside sRGB. */
-export const alchToLinear = (alch) => mul3(XYZ_TO_RGB, alchToXyz(alch));
+export function alchToLinear({ l, c, h }) {
+  linearOf(l, c, h);
+  return [LIN[0], LIN[1], LIN[2]];
+}
 
 // --- mHSL axes ---------------------------------------------------------------
 
@@ -215,7 +310,10 @@ const ELL_GREY = LS.map((L) => {
   const Y = L > 8 ? ((L + 16) / 116) ** 3 : L / 903.2963;
   return L === 0 ? 0 : cam16JM(WHITE.map((w) => w * Y))[0];
 });
-const ellOfL = (L) => interp(L, LS, ELL_GREY);
+const ellOfL = (L) => {                // L* every 0.05, so the step is found directly; the same as interp
+  const x = clamp(L, 0, 100) * 20, i = Math.min(Math.floor(x), 1999);
+  return ELL_GREY[i] + (ELL_GREY[i + 1] - ELL_GREY[i]) * (x - i);
+};
 const lOfEll = (ell) => interp(ell, ELL_GREY, LS);
 
 // --- the S = 1 surface ---------------------------------------------------------
@@ -306,8 +404,18 @@ function strengths([h, c, l]) {
 }
 
 const SURFACES = new Map();
+let lastWeights = null, lastSurface = null;   // the last weights asked for, as given, so a run skips the key
 
-function surface(weights) {
+function surface(weights = DEFAULT_WEIGHTS) {
+  if (lastWeights && weights && weights[0] === lastWeights[0] && weights[1] === lastWeights[1]
+    && weights[2] === lastWeights[2] && weights.length === 3) return lastSurface;
+  const table = surfaceFor(weights);
+  lastWeights = weights ? [...weights] : null;
+  lastSurface = table;
+  return table;
+}
+
+function surfaceFor(weights) {
   const w = normaliseWeights(weights);
   const key = w.map((x) => x.toFixed(12)).join(',');
   let table = SURFACES.get(key);
@@ -367,43 +475,54 @@ function c1At(table, theta, ell) {
 
 // --- conversions ------------------------------------------------------------
 
-const inSrgb = (rgb, tol = 1e-3) => {
-  const top = Math.max(...rgb);
-  return rgb.every(Number.isFinite) && Math.min(...rgb) >= -tol * Math.max(top, 0) && top <= 1 + tol;
+const inSrgb3 = (r, g, b, tol = 1e-3) => {
+  const top = Math.max(r, g, b);
+  return Number.isFinite(r + g + b) && Math.min(r, g, b) >= -tol * Math.max(top, 0) && top <= 1 + tol;
 };
+const inSrgbLin = () => inSrgb3(LIN[0], LIN[1], LIN[2]);
+const fin01 = (x) => (Number.isFinite(x) ? clamp(x, 0, 1) : 0);
 
 /** mHSL { h, s, l } to linear-light sRGB [r, g, b], 0–1. s and l are clamped, h wraps. */
 export function toLinear({ h, s, l }, weights) {
   const ell = ellOfL(clamp(l, 0, 100));
   const theta = thetaOfHue(h / 360);
   const c = clamp(s, 0, 1) * c1At(surface(weights), theta, ell);
-  let lin = alchToLinear({ l: ell, c, h: theta });
-  if (!inSrgb(lin)) {
+  linearOf(ell, c, theta);
+  if (!inSrgbLin()) {
     // rare points outside sRGB (near black, at the peaks of the primaries): lower the colourfulness at the same
     // hue and lightness until the colour fits and keeps its hue, instead of clipping channels
-    let lo = 0, hi = 1, best = alchToLinear({ l: ell, c: 0, h: theta });
+    linearOf(ell, 0, theta);
+    let lo = 0, hi = 1, best = [LIN[0], LIN[1], LIN[2]];
     for (let i = 0; i < 20; i++) {
       const mid = (lo + hi) / 2;
-      const m = alchToLinear({ l: ell, c: mid * c, h: theta });
-      let ok = inSrgb(m);
-      if (ok && mid * c >= 0.5) ok = Math.abs(wrap180(alchFromLinear(m).h - theta)) < 1;
-      if (ok) { best = m; lo = mid; } else hi = mid;
+      linearOf(ell, mid * c, theta);
+      let ok = inSrgbLin();
+      if (ok && mid * c >= 0.5) ok = Math.abs(wrap180(oklabHueOf(XYZ[0], XYZ[1], XYZ[2]) - theta)) < 1;
+      if (ok) { best = [LIN[0], LIN[1], LIN[2]]; lo = mid; } else hi = mid;
     }
-    lin = best;
+    return best.map(fin01);
   }
-  return lin.map((x) => (Number.isFinite(x) ? clamp(x, 0, 1) : 0));
+  return [fin01(LIN[0]), fin01(LIN[1]), fin01(LIN[2])];
 }
 
 /** mHSL { h, s, l } to gamma-encoded sRGB [r, g, b], 0–1. */
-export const toSrgb = (hsl, weights) => toLinear(hsl, weights).map(encode);
+export function toSrgb(hsl, weights) {
+  const [r, g, b] = toLinear(hsl, weights);
+  return [encode(r), encode(g), encode(b)];
+}
 
 /** Linear-light sRGB [r, g, b] to mHSL { h, s, l }. Greys come back with h 0 and s 0.
  *  With { clamp: false }, s may exceed 1: the colour lies beyond what the weights reach. */
-export function fromLinear(rgb, weights, { clamp: doClamp = true } = {}) {
-  const { l: ell, c, h: theta } = alchFromLinear(rgb);
+export function fromLinear(rgb, weights, options) {
+  const doClamp = options?.clamp ?? true;
+  const [r, g, b] = rgb;
+  const x = R00 * r + R01 * g + R02 * b, y = R10 * r + R11 * g + R12 * b, z = R20 * r + R21 * g + R22 * b;
+  cam16Forward(x, y, z);
+  const ell = outJ, c = outM;
   const L = lOfEll(ell);
-  const range = Math.max(...rgb) - Math.min(...rgb);
-  if (c < 1e-6 || range <= 1e-12 * Math.max(Math.max(...rgb.map(Math.abs)), 1)) return { h: 0, s: 0, l: L };
+  const range = Math.max(r, g, b) - Math.min(r, g, b);
+  if (c < 1e-6 || range <= 1e-12 * Math.max(Math.abs(r), Math.abs(g), Math.abs(b), 1)) return { h: 0, s: 0, l: L };
+  const theta = oklabHueOf(x, y, z);
   const c1 = c1At(surface(weights), theta, ell);
   let s = c1 > 1e-9 ? c / c1 : Infinity;
   if (doClamp) s = clamp(s, 0, 1);
@@ -411,7 +530,7 @@ export function fromLinear(rgb, weights, { clamp: doClamp = true } = {}) {
 }
 
 /** Gamma-encoded sRGB [r, g, b], 0–1, to mHSL { h, s, l }. */
-export const fromSrgb = (srgb, weights, options) => fromLinear(srgb.map(decode), weights, options);
+export const fromSrgb = (srgb, weights, options) => fromLinear([decode(srgb[0]), decode(srgb[1]), decode(srgb[2])], weights, options);
 
 // --- formatting and parsing ---------------------------------------------------
 
