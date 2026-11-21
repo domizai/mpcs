@@ -32,7 +32,7 @@ HSLuv, Okhsl and mHSL give an HSL-like interface with perceptually meaningful li
 
 Each space is used with its own coordinates, scaled to H, S and L in [0, 1]: HSLuv's and HCT's 0–100 divided by 100, and hue angles divided by 360. HSLuv, Okhsl and HCT come from [ColorAide](https://github.com/facelessuser/coloraide) 8.16. HCT has no saturation, so here its S is its chroma as a share of the most sRGB allows at that hue and tone, as in HSLuv. Where HCT's S matters, its results say as much about this choice as about HCT.
 
-Each figure shows mHSL at two weight settings, given as (hue, chroma, lightness): the one that fits the figure's task, weighting the quantities the figure moves, and the balanced setting (1, 1, 1) for reference.
+Each figure shows mHSL at two weight settings, given as (hue, chroma, lightness): the one that fits the figure's task, weighting the quantities the figure moves, and the balanced setting (1, 1, 1) for reference. The hue–lightness fields add the default (0, 1, 0) in place of HSL.
 
 Where spaces are compared at the same hue (the ramps), each space uses the hue of the same pure sRGB colour. Elsewhere each uses its own H scale, so H = 0.25 is a different hue in each space.
 
@@ -44,13 +44,13 @@ H from 0 to 1 at full saturation, with marks at ¼, ½ and ¾. Only H moves, so 
 
 ## Hue–lightness fields
 
-![Hue–lightness fields at S = 1 for all spaces](assets/hue-lightness-field.png)
+![Hue–lightness fields at S = 1 for HCT, HSLuv, Okhsl and mHSL at three weight settings](assets/hue-lightness-field.png)
 
-Hue across, lightness up, at full saturation. H and L move, so mHSL is shown with both weights, (1, 0, 1). HSLuv, Okhsl and HCT show the gamut's shape: bright peaks at yellow and cyan, a dark trough at blue. mHSL (1, 0, 1) loses the peaks: the field is equally colourful across each row and, in the middle range, up each column. The balanced setting keeps some of the peaks in exchange for more colour.
+Hue across, lightness up, at full saturation. H and L move, so mHSL is shown with both weights, (1, 0, 1), next to the default (0, 1, 0) and the balanced setting. HSL is left out here; its fields show the same gamut shape on a lightness scale that doesn't follow perception. HCT, HSLuv and Okhsl show the gamut's shape: bright peaks at yellow and cyan, a dark trough at blue. mHSL (0, 1, 0) shows the same shape, since its S = 1 is the sRGB edge. mHSL (1, 0, 1) loses the peaks: the field is equally colourful across each row and, in the middle range, up each column. The balanced setting keeps some of the peaks in exchange for more colour.
 
-![Hue–lightness fields at S = 0.25 for all spaces](assets/hue-lightness-field-s025.png)
+![Hue–lightness fields at S = 0.25 for HCT, HSLuv, Okhsl and mHSL at three weight settings](assets/hue-lightness-field-s025.png)
 
-The same at S = 0.25. Because their S is a share of the gamut, HSLuv and HCT keep the gamut's peaks even at low saturation: yellow and pink stand out. Okhsl evens out low saturations by design and looks calmer. mHSL (1, 0, 1) gives the evenest field.
+The same at S = 0.25. Because their S is a share of the gamut, HCT, HSLuv and mHSL (0, 1, 0) keep the gamut's peaks even at low saturation: yellow and pink stand out. Okhsl evens out low saturations by design and looks calmer. mHSL (1, 0, 1) gives the evenest field.
 
 ## Saturation–lightness field
 

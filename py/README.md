@@ -7,7 +7,7 @@ Examples:
 ```python
 import mhsl
 
-# weights (hue, chroma, lightness) default to (1, 1, 1)
+# weights (hue, chroma, lightness) default to (0, 1, 0)
 col = mhsl.color(h=238, s=1.0, l=50)
 col = mhsl.color(h=238, s=1.0, l=50, weights=(1, 0, 0))
 col.value    # Hsl(h=238.0, s=1.0, l=50.0)
@@ -17,19 +17,20 @@ col.srgb     # (0.216, 0.501, 0.652)
 col.linear   # (0.038, 0.215, 0.383)
 col.alch     # Alch(l=…, c=…, h=…), the aLCh26 coordinates
 
-col = col.replace(l=30)              # change coordinates ("with" is a Python keyword)
-col = col.reweight((0, 1, 0))        # the same colour, under other weights
+col = col.replace(l=30) # change coordinates
+col = col.reweight((1, 1, 0)) # the same colour, under other weights
 
 # supported input formats
 col = mhsl.color("#0000ff")
 col = mhsl.color("rgb(0, 0, 255)")
-col = mhsl.color("hsl(240, 100%, 50%)")      # read as classic HSL, the way a browser reads it
+col = mhsl.color("hsl(240, 100%, 50%)") # read as classic HSL
 col = mhsl.color([0, 0, 255])
 col = mhsl.color({"h": 238, "s": 1.0, "l": 50})
 
 # from_srgb is the only way in for 0–1 values
 col = mhsl.from_srgb([1.0, 0.0, 1.0])
-col.reachable                        # False if these weights can't reach the colour (s is then clamped to 1)
+# False if these weights can't reach the colour, see Reach below
+col.reachable
 ```
 
 Install it from this folder, with [uv](https://docs.astral.sh/uv/) or pip:
@@ -44,14 +45,14 @@ uv pip install ./py
 
 ```python
 mhsl.color(h=…, s=…, l=…, weights=None) -> Color
-mhsl.from_srgb(srgb, weights=None) -> Color     # gamma-encoded sRGB, 0–1, kept exactly
+mhsl.from_srgb(srgb, weights=None) -> Color     # gamma-encoded sRGB, 0–1
 mhsl.from_linear(linear, weights=None) -> Color # linear-light sRGB, 0–1
 mhsl.from_rgb(rgb, weights=None) -> Color       # 8-bit, 0–255
 mhsl.from_hex(code, weights=None) -> Color      # '#rrggbb' or '#rgb', the # optional
 mhsl.from_css(css, weights=None) -> Color       # rgb() with 0–255 channels, or hsl() as classic HSL
 ```
 
-sRGB is the standard RGB (red, green, blue) colour space of most displays. The colour never changes. Each of its forms is worked out the first time it's read, and a colour made from RGB, sRGB or a hex code keeps those exact values.
+sRGB is the standard RGB (red, green, blue) colour space of most displays. A colour never changes once made. Each of its forms is worked out the first time it's read, and a colour made from RGB, sRGB or a hex code keeps those exact values, as long as its weights reach it (see [Reach](#reach)). The default weights (0, 1, 0) reach every sRGB colour.
 
 ```python
 color.value      # Hsl(h, s, l) under the colour's weights
@@ -61,13 +62,37 @@ color.srgb       # gamma-encoded sRGB, 0–1, unrounded
 color.linear     # linear-light sRGB, 0–1
 color.hex        # '#rrggbb', also what str(color) gives
 color.alch       # Alch(l, c, h): aLCh26 lightness, colourfulness and hue
-color.reachable  # False if the colour lies beyond what the weights reach
+color.reachable  # False if the input lay beyond what the weights reach
 
 color.replace(h=None, s=None, l=None, weights=None)   # a new colour with some coordinates changed
 color.reweight(weights)                                # the same colour, expressed under other weights
 ```
 
-`replace(weights=…)` keeps the coordinates, so the colour changes. `reweight(…)` keeps the colour, so s changes, while h and l stay the same.
+`replace(weights=…)` keeps the coordinates, so the colour changes. `reweight(…)` keeps the colour, so s changes, while h and l stay the same. If the new weights can't reach the colour, it moves (see [Reach](#reach)).
+
+
+# Reach
+
+The weights trade evenness for reach: the more even saturation is kept, the less of sRGB lies within s ≤ 1. At the default (0, 1, 0) every sRGB colour is reachable; at (1, 0, 1), only about 11 % are, mostly greys, pastels and muted colours.
+
+A colour is always what its coordinates and weights describe. If the weights can't reach the input, the colour moves to s = 1 at the same hue and lightness, the most colourful colour these weights allow there, and `reachable` is `False`:
+
+```python
+blue = mhsl.from_srgb([0, 0, 1])   # pure blue, default weights (0, 1, 0)
+blue.reachable     # True
+blue.value         # Hsl(h=257.1, s=1.0, l=34.2)
+blue.hex           # '#0000ff'
+
+even = blue.reweight((1, 0, 1))    # even across hue and lightness
+even.reachable     # False: pure blue would need s = 2.97
+even.value         # Hsl(h=257.1, s=1.0, l=34.2)
+even.hex           # '#3d5078', a muted blue
+
+even.replace(l=30).hex             # '#35466b', a darker version of it
+even.reweight((0, 1, 0)).hex       # '#3d5078', the move is not undone
+```
+
+To keep the original colour, keep the original object. With clamping turned off, the array functions show how far out of reach a colour is: `mx.from_srgb(rgb, weights, clamp=False)` returns s > 1 for such colours.
 
 
 # Functions for many colours
@@ -77,11 +102,13 @@ color.reweight(weights)                                # the same colour, expres
 ```python
 from mhsl import array as mx
 
-mx.to_srgb(h, s, l, weights=(1, 1, 1))        # -> (..., 3) gamma-encoded sRGB
-mx.to_linear(h, s, l, weights=(1, 1, 1))      # -> (..., 3) linear-light sRGB
-mx.from_srgb(srgb, weights=(1, 1, 1), clamp=True)    # -> (h, s, l); greys give h 0 and s 0
-mx.from_linear(linear, weights=(1, 1, 1), clamp=True)
-mx.decode(srgb), mx.encode(linear)            # the sRGB transfer function and its inverse
+mx.to_srgb(h, s, l, weights=(0, 1, 0))   # -> (..., 3) gamma-encoded sRGB
+mx.to_linear(h, s, l, weights=(0, 1, 0)) # -> (..., 3) linear-light sRGB
+# -> (h, s, l); greys give h 0 and s 0
+mx.from_srgb(srgb, weights=(0, 1, 0), clamp=True)
+mx.from_linear(linear, weights=(0, 1, 0), clamp=True)
+# the sRGB transfer function and its inverse
+mx.decode(srgb), mx.encode(linear) 
 ```
 
 With `clamp=False`, s may exceed 1 for colours beyond what the weights reach. The S = 1 surface is built once per weight setting, in about 0.1 s, and then cached.

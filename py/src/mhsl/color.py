@@ -31,16 +31,17 @@ class Alch(NamedTuple):
 
 def _weights(w) -> Weights:
     sf.normalise_weights(w)                         # validates
-    return tuple(float(x) for x in (w if w is not None else (1, 1, 1)))
+    return tuple(float(x) for x in (w if w is not None else sf.DEFAULT_WEIGHTS))
 
 
 class Color:
     """An immutable colour, made from mHSL coordinates or from sRGB, under one weight setting.
 
-    Each form is worked out the first time it is read. A colour made from RGB, sRGB, linear light or a hex
-    code keeps those exact values; its mHSL coordinates are derived from them."""
+    A colour is always exactly what its coordinates and weights describe. One made from RGB, sRGB, linear light
+    or a hex code keeps those exact values if the weights can reach it; if not, it is moved to the most colourful
+    reachable colour at the same hue and lightness (s = 1), and `reachable` is False."""
 
-    __slots__ = ("_hsl", "_srgb", "_weights", "__dict__")
+    __slots__ = ("_hsl", "_srgb", "_weights", "_reachable", "__dict__")
 
     def __init__(self, *, hsl: Optional[Hsl] = None, srgb: Optional[Tuple[float, float, float]] = None,
                  weights: Optional[Sequence[float]] = None):
@@ -53,12 +54,18 @@ class Color:
                 raise ValueError("coordinates must be finite numbers")
             self._hsl = Hsl(h % 360, min(max(s, 0.0), 1.0), min(max(l, 0.0), 100.0))
             self._srgb = None
+            self._reachable = True
         else:
             v = tuple(float(x) for x in srgb)
             if len(v) != 3 or not all(np.isfinite(v)):
                 raise ValueError("sRGB must be three finite numbers")
-            self._srgb = v
-            self._hsl = None
+            h, s, l = (float(x) for x in mx.from_srgb(np.array(v), self._weights, clamp=False))
+            # within 1 %: the narrow peaks of sRGB at its primaries come out a little above s = 1
+            self._reachable = s <= 1.01
+            if self._reachable:
+                self._srgb, self._hsl = v, Hsl(h, min(max(s, 0.0), 1.0), l)
+            else:                                   # out of reach: move to s = 1 at the same h and l
+                self._srgb, self._hsl = None, Hsl(h, 1.0, l)
 
     # ------------------------------------------------------------------ forms
     @property
@@ -66,18 +73,10 @@ class Color:
         """The weight setting (hue, chroma, lightness) the coordinates refer to."""
         return self._weights
 
-    @cached_property
-    def _raw(self):
-        h, s, l = mx.from_srgb(np.array(self._srgb), self._weights, clamp=False)
-        return float(h), float(s), float(l)
-
-    @cached_property
+    @property
     def value(self) -> Hsl:
         """mHSL coordinates under this colour's weights."""
-        if self._hsl is not None:
-            return self._hsl
-        h, s, l = self._raw
-        return Hsl(h, min(max(s, 0.0), 1.0), l)
+        return self._hsl
 
     @cached_property
     def srgb(self) -> Tuple[float, float, float]:
@@ -109,10 +108,9 @@ class Color:
 
     @property
     def reachable(self) -> bool:
-        """False if the colour lies beyond what these weights reach (its s is then clamped to 1).
-
-        Within 1 %: the narrow peaks of sRGB at its primaries come out a little above s = 1."""
-        return self._hsl is not None or self._raw[1] <= 1.01
+        """False if the colour it was made from lies beyond what these weights reach; it was then moved to s = 1
+        at the same hue and lightness."""
+        return self._reachable
 
     # ------------------------------------------------------------------ new colours
     def replace(self, *, h=None, s=None, l=None, weights=None) -> "Color":
@@ -122,7 +120,8 @@ class Color:
                      weights=self._weights if weights is None else weights)
 
     def reweight(self, weights: Sequence[float]) -> "Color":
-        """The same colour, expressed under other weights (its s changes, h and l stay)."""
+        """The same colour, expressed under other weights (its s changes, h and l stay). If the weights can't
+        reach it, the most colourful reachable colour at the same hue and lightness, with `reachable` False."""
         return Color(srgb=self.srgb, weights=weights)
 
     # ------------------------------------------------------------------ dunder
@@ -154,7 +153,7 @@ def _check_8bit(v):
 
 
 def from_srgb(srgb: Iterable[float], weights=None) -> Color:
-    """Gamma-encoded sRGB, 0–1, kept exactly."""
+    """Gamma-encoded sRGB, 0–1, kept exactly if the weights reach it."""
     v = tuple(float(x) for x in srgb)
     if len(v) != 3 or not all(-1e-9 <= x <= 1 + 1e-9 for x in v):
         raise ValueError(f"sRGB needs three values from 0 to 1, got {v}")
@@ -211,7 +210,7 @@ def color(value: ColorInput = None, *, h=None, s=None, l=None, weights=None) -> 
     color([74, 110, 158])                    8-bit RGB, 0–255
     color(other_colour)                      a copy, optionally under other weights
 
-    weights (hue, chroma, lightness), each 0–1, default (1, 1, 1). 0–1 sRGB goes through from_srgb()."""
+    weights (hue, chroma, lightness), each 0–1, default (0, 1, 0). 0–1 sRGB goes through from_srgb()."""
     if value is None:
         if None in (h, s, l):
             raise ValueError("give h, s and l, or another colour input")

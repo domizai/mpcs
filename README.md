@@ -46,7 +46,7 @@ The weights never touch hue or lightness. Those stay perceptual at every setting
 
 # Choosing the weights
 
-The weights are a triple (H, C, L): hue, chroma, lightness. Each is in [0, 1]. Only their ratios matter, because they are normalised to sum 1: (1, 1, 0) and (0.5, 0.5, 0) are the same setting, and (0, 0, 0) counts as (1, 1, 1). 
+The weights are a triple (H, C, L): hue, chroma, lightness. Each is in [0, 1]. Only their ratios matter, because they are normalised to sum 1: (1, 1, 0) and (0.5, 0.5, 0) are the same setting, and (0, 0, 0) counts as (1, 1, 1). The implementations default to (0, 1, 0), so every sRGB colour has coordinates and a hex code comes back unchanged.
 
 | What you work with | Weights | What S = 1 means | Picker |
 |---|---|---|---|
@@ -63,4 +63,6 @@ For instance, if you are only adjusting the saturation of a single colour, set  
 
 - **Python:** [py/](py/README.md), the `mhsl` package (NumPy only).
 
-TODO: js, glsl
+- **JavaScript:** [js/](js/README.md), an ES module with no dependencies.
+
+TODO: glsl

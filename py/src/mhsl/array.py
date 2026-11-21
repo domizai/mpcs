@@ -1,7 +1,7 @@
 """mHSL conversions on NumPy arrays, for many colours at once (planes, discs, ramps).
 
 Coordinates: h in degrees (0–360, Munsell-spaced, 0 = Munsell 5R), s in 0–1, l in 0–100 (the CIE L* of the grey
-with the same CAM16 lightness). Weights are (hue, chroma, lightness), each in 0–1, default (1, 1, 1).
+with the same CAM16 lightness). Weights are (hue, chroma, lightness), each in 0–1, default (0, 1, 0).
 Inputs broadcast against each other; RGB arrays have a last axis of length 3.
 """
 from __future__ import annotations
@@ -31,7 +31,7 @@ def _in_srgb(lin, tol=1e-3):
     return np.isfinite(lin).all(-1) & (np.min(lin, -1) >= -tol * np.maximum(top, 0)) & (top <= 1 + tol)
 
 
-def to_linear(h, s, l, weights=(1, 1, 1)):
+def to_linear(h, s, l, weights=sf.DEFAULT_WEIGHTS):
     """mHSL -> linear-light sRGB (0–1). s and l are clamped; h is periodic."""
     h, s, l = np.broadcast_arrays(*(np.asarray(x, float) for x in (h, s, l)))
     shape = h.shape
@@ -60,12 +60,12 @@ def to_linear(h, s, l, weights=(1, 1, 1)):
     return lin.reshape(shape + (3,))
 
 
-def to_srgb(h, s, l, weights=(1, 1, 1)):
+def to_srgb(h, s, l, weights=sf.DEFAULT_WEIGHTS):
     """mHSL -> gamma-encoded sRGB (0–1)."""
     return encode(to_linear(h, s, l, weights))
 
 
-def from_linear(linear, weights=(1, 1, 1), clamp=True):
+def from_linear(linear, weights=sf.DEFAULT_WEIGHTS, clamp=True):
     """Linear-light sRGB -> (h, s, l). Greys come back with h 0 and s 0.
 
     With clamp=False, s may exceed 1: the colour lies beyond what these weights reach."""
@@ -80,6 +80,6 @@ def from_linear(linear, weights=(1, 1, 1), clamp=True):
     return np.where(grey, 0.0, 360 * sf.H_of_theta(th)), S, 100 * sf.L_of_ell(ell)
 
 
-def from_srgb(srgb, weights=(1, 1, 1), clamp=True):
+def from_srgb(srgb, weights=sf.DEFAULT_WEIGHTS, clamp=True):
     """Gamma-encoded sRGB (0–1) -> (h, s, l). Greys come back with h 0 and s 0."""
     return from_linear(decode(srgb), weights, clamp)

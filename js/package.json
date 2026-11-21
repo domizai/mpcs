@@ -1,0 +1,18 @@
+{
+  "name": "mhsl",
+  "version": "0.1.0",
+  "description": "mHSL, an HSL-like colour space for colour pickers with adjustable evenness, and its base space aLCh26",
+  "type": "module",
+  "private": true,
+  "main": "mhsl.js",
+  "types": "mhsl.d.ts",
+  "scripts": {
+    "build": "esbuild mhsl.js --bundle --minify --format=esm --legal-comments=none --banner:js=\"// mHSL 0.1.0, minified build of mhsl.js and mhsl-table.js\" --outfile=mhsl.min.js",
+    "test": "npm run build && node --test 'test/*.test.js'",
+    "build-table": "cd .. && uv run --project py python js/tools/build-table.py",
+    "golden": "cd .. && uv run --project py python js/tools/make-golden.py"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

@@ -66,9 +66,12 @@ def L_of_ell(ell):
 
 
 # ---------------------------------------------------------------------------- weights
+DEFAULT_WEIGHTS = (0, 1, 0)   # chroma only: S = 1 is the sRGB edge, every colour is reachable
+
+
 def normalise_weights(w):
     """Weights (hue, chroma, lightness), each in [0, 1], normalised to sum 1; all zero counts as equal."""
-    w = np.asarray(w if w is not None else (1, 1, 1), float)
+    w = np.asarray(w if w is not None else DEFAULT_WEIGHTS, float)
     if w.shape != (3,) or not np.isfinite(w).all() or (w < 0).any() or (w > 1).any():
         raise ValueError("weights must be three numbers (hue, chroma, lightness), each between 0 and 1")
     s = w.sum()
