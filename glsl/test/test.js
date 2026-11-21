@@ -3,6 +3,8 @@
 //   Forward: mHSL to sRGB, judged on the largest channel difference.
 //   Inverse: 8-bit sRGB to mHSL, judged on each coordinate; hue only where s is above 0.01.
 //   Round trip: 8-bit sRGB to mHSL and back, all in the shader, for the colours the weights reach.
+//   Continuity: s = 1 as the hue strength sweeps from 0 to 1, judged on the largest step between
+//   neighbouring settings against the libraries' largest step.
 
 import { toSrgb, fromSrgb } from '../../js/mhsl.js';
 
@@ -28,6 +30,12 @@ const fwdInput = (x, y) => ({ h: x * 2, s: (y % FWD.ss) / 10, l: Math.floor(y / 
 const INV = { n: 18 };
 const invInput = (x, y) => [(x % INV.n) * 15, Math.floor(x / INV.n) * 15, y * 15].map((v) => v / 255);
 
+// Continuity sweep: weights (k / 64, 1 − k / 64, lightness) for k = 0 … 64 down the rows, colours at
+// s = 1 with hue every 6° and l every 10 across.
+const SWEEP = { steps: 64, hues: 60, ls: 9, lightness: [0, 0.5] };
+const sweepInput = (x) => ({ h: (x % SWEEP.hues) * 6, s: 1, l: 10 + Math.floor(x / SWEEP.hues) * 10 });
+const sweepWeights = (k, lightness) => [k / SWEEP.steps, 1 - k / SWEEP.steps, lightness];
+
 const MAINS = {
   forward: `
 void main() {
@@ -45,6 +53,13 @@ void main() {
 void main() {
   vec2 p = gl_FragCoord.xy / 1024.0;
   o = vec4(mhslToSrgb(vec3(p.x * 360.0, 1.0, p.y * 100.0), uWeights), 1.0);
+}`,
+  sweep: `
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  vec3 hsl = vec3(float(p.x % ${SWEEP.hues}) * 6.0, 1.0, 10.0 + float(p.x / ${SWEEP.hues}) * 10.0);
+  float k = float(p.y) / ${SWEEP.steps}.0;
+  o = vec4(mhslToSrgb(hsl, vec3(k, 1.0 - k, uWeights.z)), 1.0);
 }`,
   roundTrip: `
 void main() {
@@ -222,6 +237,29 @@ async function testWeights({ run, time }, w) {
   return res;
 }
 
+// The hue strength swept from 0 to 1 at a fixed lightness weight: the largest step in ΔE × 100 between
+// neighbouring settings, in the shader and in the libraries, and the largest difference from them.
+function testSweep({ run }, lightness) {
+  const W = SWEEP.hues * SWEEP.ls, H = SWEEP.steps + 1;
+  const { out } = run('sweep', [0, 0, lightness], W, H);
+  const at = (x, k) => { const i = 4 * (k * W + x); return [out[i], out[i + 1], out[i + 2]]; };
+  // one weight setting at a time, since the libraries keep only a few surfaces
+  const refs = [];
+  for (let k = 0; k < H; k++) {
+    const w = sweepWeights(k, lightness);
+    refs.push(Array.from({ length: W }, (_, x) => toSrgb(sweepInput(x), w)));
+  }
+  let step = 0, libStep = 0, de = 0;
+  for (let k = 0; k < H; k++) for (let x = 0; x < W; x++) {
+    de = Math.max(de, deltaE(at(x, k), refs[k][x]));
+    if (k > 0) {
+      step = Math.max(step, deltaE(at(x, k), at(x, k - 1)));
+      libStep = Math.max(libStep, deltaE(refs[k][x], refs[k - 1][x]));
+    }
+  }
+  return { step, libStep, de };
+}
+
 const cls = (ok) => (ok ? 'pass' : 'fail');
 const fmt255 = (x) => `${(x * 255).toFixed(2)}/255`;
 
@@ -255,6 +293,17 @@ async function main() {
       summary.push(`(${w.join(',')}) fwd ${fmt255(r.forward.max)} dE ${r.forward.de.toFixed(2)} ds ${r.inverse.ds.toFixed(4)} dl ${r.inverse.dl.toFixed(4)} `
         + `dh ${r.inverse.dh.toFixed(3)} rt ${fmt255(r.roundTrip.max)} plane ${r.planeMs.toFixed(2)} ms`);
     }
+    const sweepRows = [];
+    for (const lightness of SWEEP.lightness) {
+      const r = testSweep(runner, lightness);
+      const pass = r.step <= 1.5 * r.libStep;
+      modePass &&= pass;
+      sweepRows.push(`<tr><td>(s, 1 − s, ${lightness})</td>
+        <td class="n ${cls(pass)}">${r.step.toFixed(2)}</td><td class="n">${r.libStep.toFixed(2)}</td>
+        <td class="n">${r.de.toFixed(2)}</td></tr>`);
+      console.log(JSON.stringify({ mode: mode.name, sweep: lightness, ...r }));
+      summary.push(`sweep (s,1-s,${lightness}) step ${r.step.toFixed(2)} lib ${r.libStep.toFixed(2)} dE ${r.de.toFixed(2)}`);
+    }
     allPass &&= modePass;
     summary.push(modePass ? 'PASS' : 'FAIL');
     sections.push(`<h2>${mode.name}: <span class="${cls(modePass)}">${modePass ? 'pass' : 'fail'}</span></h2>
@@ -262,7 +311,12 @@ async function main() {
       <tr><th>Weights</th><th>Forward, largest difference</th><th>over 1/255</th><th>ΔE × 100</th><th>Inverse, largest Δl / Δs / Δh</th><th>Round trip (colours)</th><th>1024 × 1024 plane</th></tr>
       ${rows.join('\n')}
     </table>
-    <p>Limits: forward ${L.srgb ? fmt255(L.srgb) + ' and ' : ''}ΔE × 100 ${L.de}; inverse Δl ${L.l}, Δs ${L.s}, Δh ${L.h}°; round trip ${fmt255(L.roundTrip)}.</p>`);
+    <p>Limits: forward ${L.srgb ? fmt255(L.srgb) + ' and ' : ''}ΔE × 100 ${L.de}; inverse Δl ${L.l}, Δs ${L.s}, Δh ${L.h}°; round trip ${fmt255(L.roundTrip)}.</p>
+    <table>
+      <tr><th>Hue strength s from 0 to 1</th><th>Largest step, shader</th><th>libraries</th><th>Largest ΔE × 100 from the libraries</th></tr>
+      ${sweepRows.join('\n')}
+    </table>
+    <p>Steps in ΔE × 100 between neighbouring settings, s every 1/${SWEEP.steps}, at s = 1 on ${SWEEP.hues * SWEEP.ls} colours. A pass needs the shader's largest step to stay within 1.5 times the libraries'.</p>`);
   }
   document.getElementById('results').innerHTML = `
     <p class="${cls(allPass)}" id="verdict">${allPass ? 'All tests pass.' : 'Some tests fail.'}</p>

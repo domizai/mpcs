@@ -43,7 +43,7 @@ float mhslC1(float theta, float ell, vec3 weights)
 
 # Weights
 
-The shader follows the libraries for every weight setting whose hue strength, H / max(H + C, L), is 0, ½ or 1. That covers all settings named in [Choosing the weights](../README.md#choosing-the-weights) and every setting without hue weight, such as (0, 1, 0.3). For other settings it uses the nearest of these strengths. Hue still follows the Munsell circle and lightness stays exact, but s = 1 can differ from the libraries'.
+The shader follows the libraries for every weight setting whose hue strength, H / max(H + C, L), is 0, ½ or 1. That covers all settings named in [Choosing the weights](../README.md#choosing-the-weights) and every setting without hue weight, such as (0, 1, 0.3). Between these strengths it blends the two neighbouring S = 1 surfaces in log colourfulness. So s = 1 changes continuously as the weights move, as in the libraries. Hue still follows the Munsell circle and lightness stays exact, but s = 1 can differ from the libraries' by up to about 8 ΔE × 100 (about 2 is just noticeable), mostly between hue strength 0 and ½.
 
 The reason is the size of the tables. The S = 1 surface at hue strength ½ or 1 comes from the gamut table, smoothed across all hues. Working that out takes the whole table, so the shader reads it from a table made in advance for each of the two strengths. A table for every strength would be far too large for a shader.
 
@@ -84,7 +84,7 @@ Compared with [mhsl.js](../js/mhsl.js) on a grid of 41'580 coordinates and 5'832
 
 l agrees to 5 × 10⁻⁵ and h to 0.001° throughout. A round trip from sRGB to mHSL and back, all in the shader, returns every colour the weights reach to within 0.84/255 in the fast mode and 0.05/255 when matching. The largest differences in the fast mode are colours on the gamut edge with one channel near 0, where the sRGB curve turns a tiny difference in light into several 8-bit steps. The difference at (1, 1, 0) comes from the table of the surface at hue strength ½: it is smooth across hue but has kinks across lightness, where its 101 lightness steps blur it by up to 0.8 %.
 
-To check it on your GPU, serve the repository root over HTTP and open [/glsl/test/](./test/index.html). It tests both modes and also times a 1024 × 1024 plane for each weight setting, on the GPU where the browser allows timer queries. Treat those times as a rough guide: on the Mac they weren't consistent between plane sizes. For example, from the repository root:
+To check it on your GPU, serve the repository root over HTTP and open [/glsl/test/](./test/index.html). It tests both modes, checks that s = 1 changes smoothly as the hue strength sweeps from 0 to 1 (the shader's largest step between neighbouring settings has to stay within 1.5 times the libraries'), and also times a 1024 × 1024 plane for each weight setting, on the GPU where the browser allows timer queries. Treat those times as a rough guide: on the Mac they weren't consistent between plane sizes. For example, from the repository root:
 
 ```bash
 python3 -m http.server 8765

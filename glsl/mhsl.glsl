@@ -21,7 +21,8 @@
 // large for a shader, and reads the rest of the S = 1 surface from small tables generated from the
 // Python package (tools/build-tables.py). It follows the libraries for every weight setting whose hue
 // strength, H / max(H + C, L), is 0, ½ or 1: all settings named in the README and every setting
-// without hue weight. Other settings use the nearest of these strengths.
+// without hue weight. Between these strengths it blends the two neighbouring surfaces, so s = 1 changes
+// continuously with the weights but can differ from the libraries'.
 
 const float MHSL_DEG = 0.017453292519943295;
 const float MHSL_TAU = 0.01;            // soft-minimum temperature, in log colourfulness
@@ -973,26 +974,50 @@ vec2 mhslStrengths(vec3 weights) {
   return vec2(w.x / max(w.x + w.y, w.z), w.z / max(w.z + w.y, w.x));
 }
 
-// c₁ at one node of the libraries' table, OKLab hue theta and lightness ell, for hue strength level
-// (0, 1, 2 for 0, ½, 1) and lightness strength sL. guess is a nearby node's gamut edge (0 if none yet)
-// and is updated whenever the edge is worked out.
-float mhslC1Node(float theta, float ell, int level, float sL, inout float guess, inout vec2 hs) {
+// Log colourfulness of the hue envelope at hue strength level (0, 1, 2 for 0, ½, 1); level 0 has none.
+float mhslEnvelope(float theta, float ell, int level) {
+  return level == 1 ? mhslEnvelopeHue(theta, ell) : (level == 2 ? mhslEnvelopeGlobal(ell) : 0.0);
+}
+
+// The hue strength as two neighbouring levels (0, 1, 2 for 0, ½, 1) and the weight of the upper one.
+// Between the levels the surface is blended in log colourfulness, so that it changes continuously with
+// the weights; at 0, ½ and 1 it is the libraries' surface.
+vec3 mhslLevels(float sH) {
+  float x = clamp(2.0 * sH, 0.0, 2.0);
+  float lo = min(floor(x), 1.0);
+  float w = x - lo;
+  if (w <= 0.0) return vec3(lo, lo, 0.0);
+  if (w >= 1.0) return vec3(lo + 1.0, lo + 1.0, 0.0);
+  return vec3(lo, lo + 1.0, w);
+}
+
+// c₁ at one node of the libraries' table, OKLab hue theta and lightness ell, for hue strength levels
+// (from mhslLevels) and lightness strength sL. guess is a nearby node's gamut edge (0 if none yet) and
+// is updated whenever the edge is worked out.
+float mhslC1Node(float theta, float ell, vec3 levels, float sL, inout float guess, inout vec2 hs) {
   if (ell <= 0.0) return 0.0;
   float x = clamp((100.0 - ell) / MHSL_TOP_TAPER, 0.0, 1.0);
   float taper = x * x * (3.0 - 2.0 * x);
   if (taper <= 0.0) return 0.0;
-  float plateau = sL > 0.0 ? mhslPlateau(theta, level, sL) : 0.0;
-  float env = level == 1 ? mhslEnvelopeHue(theta, ell) : (level == 2 ? mhslEnvelopeGlobal(ell) : 0.0);
+  int la = int(levels.x), lb = int(levels.y);
+  bool two = lb != la;
+  float plateauA = sL > 0.0 ? mhslPlateau(theta, la, sL) : 0.0;
+  float plateauB = two && sL > 0.0 ? mhslPlateau(theta, lb, sL) : plateauA;
+  float envA = mhslEnvelope(theta, ell, la);
+  float envB = two ? mhslEnvelope(theta, ell, lb) : envA;
   // Where the weighted surface lies safely inside sRGB, the gamut edge doesn't change it, and one test
   // inside sRGB replaces the search for the edge. Without hue strength the soft minimum with the
-  // plateau is the plateau itself, to within 5e-7, once the edge lies 10 τ above it.
-  if (level > 0 || sL > 0.0) {
-    float logTest = level > 0 ? env : plateau + 10.0 * MHSL_TAU;
+  // plateau is the plateau itself, to within 5e-7, once the edge lies 10 τ above it. Level 0 without
+  // lightness strength is the gamut edge itself, so it always needs the edge.
+  if (la > 0 || sL > 0.0) {
+    float testA = la > 0 ? envA : plateauA + 10.0 * MHSL_TAU;
+    float testB = lb > 0 ? envB : plateauB + 10.0 * MHSL_TAU;
     vec2 st = hs;
-    if (mhslMarginAt(ell, exp(logTest), theta, st, false) >= 0.0) {
+    if (mhslMarginAt(ell, exp(max(testA, testB)), theta, st, false) >= 0.0) {
       hs = st;
-      float logc = level > 0 ? (sL > 0.0 ? mhslSoftmin(env, plateau) : env) : plateau;
-      return exp(logc) * taper;
+      float logA = la > 0 ? (sL > 0.0 ? mhslSoftmin(envA, plateauA) : envA) : plateauA;
+      float logB = lb > 0 ? (sL > 0.0 ? mhslSoftmin(envB, plateauB) : envB) : plateauB;
+      return exp(mix(logA, logB, levels.z)) * taper;
     }
   }
   float lo = guess > 0.0 ? 0.96 * guess : 0.999 * mhslByLightness(false, ell);
@@ -1001,9 +1026,13 @@ float mhslC1Node(float theta, float ell, int level, float sL, inout float guess,
   guess = edge;
   if (edge <= 0.0) return 0.0;
   float logEdge = log(max(edge, 1e-6));
-  float logc = level > 0 ? min(env, logEdge) : logEdge;
-  if (sL > 0.0) logc = mhslSoftmin(logc, plateau);
-  return exp(min(logc, logEdge)) * taper;
+  float logA = la > 0 ? min(envA, logEdge) : logEdge;
+  float logB = lb > 0 ? min(envB, logEdge) : logEdge;
+  if (sL > 0.0) {
+    logA = mhslSoftmin(logA, plateauA);
+    logB = mhslSoftmin(logB, plateauB);
+  }
+  return exp(min(mix(logA, logB, levels.z), logEdge)) * taper;
 }
 
 // The lightness nodes of the libraries' gamut table around ell, and the weight between them: steps of
@@ -1024,20 +1053,20 @@ vec3 mhslEllNodes(float ell) {
 float mhslC1(float theta, float ell, vec3 weights, inout vec2 hs) {
   if (ell <= 0.0 || ell >= 100.0) return 0.0;
   vec2 st = mhslStrengths(weights);
-  int level = st.x < 0.25 ? 0 : (st.x < 0.75 ? 1 : 2);
+  vec3 levels = mhslLevels(st.x);
   float guess = 0.0;
   float hue = mod(theta, 360.0);
   // Near the blue primary, where rays leave sRGB and come back in, the edge between two nodes of the
   // table can lie on either stretch, so even the fast mode reads it from the nodes there.
   bool split = hue >= MHSL_SPLIT.x - MHSL_THETA_STEP && hue <= MHSL_SPLIT.y && ell <= MHSL_SPLIT.z;
-  if (MHSL_MATCH_LIBRARIES == 0 && !split) return mhslC1Node(hue, ell, level, st.y, guess, hs);
+  if (MHSL_MATCH_LIBRARIES == 0 && !split) return mhslC1Node(hue, ell, levels, st.y, guess, hs);
   float t = hue / MHSL_THETA_STEP;
   float i0 = floor(t);
   vec3 en = mhslEllNodes(ell);
   float v[6];                          // (b, a, c) on the lower lightness node, then (c, b, a) on the upper
   for (int k = 0; k < 6; k++) {
     int col = k == 0 || k == 4 ? 1 : (k == 1 || k == 5 ? 0 : 2);
-    v[k] = mhslC1Node((i0 + float(col)) * MHSL_THETA_STEP, k < 3 ? en.x : en.y, level, st.y, guess, hs);
+    v[k] = mhslC1Node((i0 + float(col)) * MHSL_THETA_STEP, k < 3 ? en.x : en.y, levels, st.y, guess, hs);
   }
   float wt = t - i0;
   float row0 = mix(max(v[1], v[0]), max(v[0], v[2]), wt);

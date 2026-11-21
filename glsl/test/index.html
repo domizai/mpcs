@@ -15,7 +15,7 @@
 </head>
 <body>
 <h1>mHSL GLSL test</h1>
-<p>Runs glsl/mhsl.glsl on this GPU and compares it with js/mhsl.js, for each of the seven named weight settings. Serve the repository root over HTTP and open this page.</p>
+<p>Runs glsl/mhsl.glsl on this GPU and compares it with js/mhsl.js, for each of the seven named weight settings, and checks that s = 1 changes smoothly as the hue weight moves. Serve the repository root over HTTP and open this page.</p>
 <div id="results">Running…</div>
 <script type="module">import(`./test.js?${Date.now()}`);  // never a cached copy after a change</script>
 </body>
