@@ -103,7 +103,7 @@ rgb = alch26.to_linear(l, c, h)     # unclipped: values outside 0–1 lie outsid
 
 # Accuracy
 
-The package reproduces the research implementation (`research/src/mpcs_research`) to within 10⁻⁶ in s and h and 10⁻⁹ in l. Its sRGB output differs by at most 2 × 10⁻⁴, because the package inverts the sRGB matrix exactly while the research code used the rounded inverse from the sRGB standard (IEC 61966-2-1, of the International Electrotechnical Commission). That makes round trips through sRGB exact to about 10⁻⁷ here. Run the tests with:
+The tests compare the package with reference values from the implementation mHSL was developed with (`tests/data/golden.npz`). It matches them to within 10⁻⁶ in s and h and 10⁻⁹ in l. Its sRGB output differs by at most 2 × 10⁻⁴, because the package inverts the sRGB matrix exactly, while the reference values used the rounded inverse from the sRGB standard (IEC 61966-2-1, of the International Electrotechnical Commission). That makes round trips through sRGB exact to about 10⁻⁷ here. Run the tests with:
 
 ```bash
 cd py && uv run --group dev pytest

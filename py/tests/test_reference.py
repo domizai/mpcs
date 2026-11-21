@@ -1,4 +1,4 @@
-"""mhsl against the research implementation (golden values from research/experiments/m7/export_for_py.py)."""
+"""mhsl against reference values from the implementation mHSL was developed with (data/golden.npz)."""
 from pathlib import Path
 
 import numpy as np
@@ -35,7 +35,7 @@ def test_surface(k):
 @pytest.mark.parametrize("k", SETTINGS)
 def test_to_srgb(k):
     hsl = G["hsl"]
-    # mhsl inverts the sRGB matrix exactly; the research code used the rounded inverse from IEC 61966-2-1
+    # mhsl inverts the sRGB matrix exactly; the reference values used the rounded inverse from IEC 61966-2-1
     assert np.abs(mx.to_srgb(hsl[:, 0], hsl[:, 1], hsl[:, 2], G[f"w{k}_weights"]) - G[f"w{k}_rgb"]).max() < 5e-4
 
 
