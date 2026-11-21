@@ -17,6 +17,10 @@ K = 0.004            # evenness across hue: largest change of log c₁ per degre
 TAU = 0.01           # soft-minimum temperature, in log colourfulness
 TOP_TAPER = 0.5      # ℓ units below white over which c₁ falls to 0, so that L = 1 is white
 BAND = (25.0, 75.0)  # lightness band of the plateau
+# Where rays of constant hue and lightness leave sRGB and come back in, near the blue primary: OKLab hue from, to,
+# and lightness up to. Found in the gamut table by glsl/tools/build-tables.py, which checks this value. There a
+# colour just outside sRGB is fitted in by bisection, whose result can lie on the inner stretch.
+SPLIT = (263.5, 264.5, 31.0)
 
 
 def _data(name):

@@ -97,7 +97,7 @@ To keep the original colour, keep the original object. With clamping turned off,
 
 # Functions for many colours
 
-`mhsl.array` works on NumPy arrays of any shape, with RGB on a last axis of length 3. It's the faster choice for many colours at once, for example a whole plane pixel by pixel: about 0.1 s for 100'000 colours.
+`mhsl.array` works on NumPy arrays of any shape, with RGB on a last axis of length 3. It's the faster choice for many colours at once, for example a whole plane pixel by pixel: 100'000 colours take about 0.03 s from sRGB and 0.08 s to sRGB, against about 40–50 µs per colour object.
 
 ```python
 from mhsl import array as mx
@@ -130,7 +130,7 @@ rgb = alch26.to_linear(l, c, h)     # unclipped: values outside 0–1 lie outsid
 
 # Accuracy
 
-The tests compare the package with reference values from the implementation mHSL was developed with (`tests/data/golden.npz`). It matches them to within 10⁻⁶ in s and h and 10⁻⁹ in l. Its sRGB output differs by at most 2 × 10⁻⁴, because the package inverts the sRGB matrix exactly, while the reference values used the rounded inverse from the sRGB standard (IEC 61966-2-1, of the International Electrotechnical Commission). That makes round trips through sRGB exact to about 10⁻⁷ here. Run the tests with:
+The tests compare the package with reference values from the implementation mHSL was developed with (`tests/data/golden.npz`). It matches them to within 10⁻⁶ in s and h and 10⁻⁹ in l. Its sRGB output differs by at most 2 × 10⁻⁴, because the package inverts the sRGB matrix exactly, while the reference values used the rounded inverse from the sRGB standard (IEC 61966-2-1, of the International Electrotechnical Commission). With it, and with the hue of CAM16 solved to 10⁻¹⁰°, a round trip from sRGB to mHSL and back returns every colour the weights reach to within 2 × 10⁻¹¹. Run the tests with:
 
 ```bash
 cd py && uv run --group dev pytest

@@ -142,6 +142,8 @@ def generate() -> str:
         log_ct = np.minimum(env[s], logc)
         band += [log_ct[ib][:, band_mask].min(1), log_ct[ib][:, band_mask].max(1)]
     split = split_region()
+    if not np.allclose(split, sf.SPLIT):
+        raise SystemExit(f"the split region is now {split}: update SPLIT in py/src/mhsl/_surface.py")
 
     # viewing-condition constants, as alch26.py computes them
     out = [BEGIN + " (glsl/tools/build-tables.py, don't edit)",

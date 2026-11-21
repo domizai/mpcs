@@ -22,7 +22,8 @@ def test_alch26_forward():
 
 def test_alch26_inverse():
     xyz = alch26.to_xyz(G["inv_ell"], G["inv_c"], G["inv_theta"])
-    assert np.abs(xyz - G["inv_xyz"]).max() < 1e-9
+    # the reference values solved the hue to 1e-7°, the package solves it to 1e-10°
+    assert np.abs(xyz - G["inv_xyz"]).max() < 5e-9
 
 
 @pytest.mark.parametrize("k", SETTINGS)
