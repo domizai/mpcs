@@ -15,6 +15,17 @@ Hue and lightness can follow perception inside any gamut. Saturation can't. A ga
 - **Perceptually spaced hue.** H follows the Munsell hue circle, and a line of constant H keeps its hue through every lightness and saturation.
 - **Invertible.** Every coordinate converts to sRGB and back.
 
+# Coordinates and weights
+
+| | Range | Meaning |
+|---|---|---|
+| h | 0–360 | hue in degrees, spaced by the Munsell hue circle; 0 is Munsell 5R, 90 is 10Y, 180 is 5BG |
+| s | 0–1 | saturation: 0 is grey, 1 is the most colourful colour these weights allow at that hue and lightness |
+| l | 0–100 | lightness: the CIE L* of the grey with the same CAM16 lightness |
+| weights | three values, each 0–1 | (hue, chroma, lightness), see [Choosing the weights](#choosing-the-weights) |
+
+Out-of-range s and l are clamped, and h wraps around.
+
 # Why weights
 
 H and L can follow perception exactly: H the Munsell hue circle, L the lightness scale of greys. Neither depends on the gamut. S can't. It runs from grey (S = 0) to a 100 % mark, and that mark has to be set at every hue and lightness.

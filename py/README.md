@@ -1,13 +1,14 @@
 # mHSL for Python
 
-The mHSL colour space (modulated HSL; HSL: hue, saturation, lightness) and its base space aLCh26 (appearance LCh; LCh: lightness, chroma, hue) as a Python package. It depends only on NumPy. What the two spaces are and how they are built is in the [main README](../README.md) and in [colour-space.md](../colour-space.md).
+The mHSL colour space (modulated HSL) and its base space aLCh26 (appearance LCh) as a Python package. It depends only on NumPy. What the two spaces are and how they are built is in the [main README](../README.md) and in [colour-space.md](../colour-space.md); the ranges of h, s and l and the meaning of the weights are in [Coordinates and weights](../README.md#coordinates-and-weights).
 
-Some examples:
+Examples:
 
 ```python
 import mhsl
 
-col = mhsl.color(h=238, s=1.0, l=50)                    # weights (hue, chroma, lightness) default to (1, 1, 1)
+# weights (hue, chroma, lightness) default to (1, 1, 1)
+col = mhsl.color(h=238, s=1.0, l=50)
 col = mhsl.color(h=238, s=1.0, l=50, weights=(1, 0, 0))
 col.value    # Hsl(h=238.0, s=1.0, l=50.0)
 col.hex      # '#3780a6'
@@ -36,19 +37,6 @@ Install it from this folder, with [uv](https://docs.astral.sh/uv/) or pip:
 ```bash
 uv pip install ./py
 ```
-
-
-# Coordinates and weights
-
-| | Range | Meaning |
-|---|---|---|
-| h | 0–360 | hue in degrees, spaced by the Munsell hue circle; 0 is Munsell 5R, 90 is 10Y, 180 is 5BG |
-| s | 0–1 | saturation: 0 is grey, 1 is the most colourful colour these weights allow at that hue and lightness |
-| l | 0–100 | lightness: the CIE L* of the grey with the same CAM16 lightness (CAM16: colour appearance model 2016) |
-| weights | three values, each 0–1 | (hue, chroma, lightness); only their ratios matter, (0, 0, 0) counts as (1, 1, 1) |
-
-Out-of-range s and l are clamped, and h wraps around. How to choose the weights is in the [main README](../README.md#choosing-the-weights).
-
 
 # The colour object
 
