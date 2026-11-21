@@ -32,8 +32,8 @@ SHADER = ROOT / "glsl" / "mhsl.glsl"
 BEGIN, END = "// BEGIN GENERATED", "// END GENERATED"
 
 GLOBAL_L = 401           # lightness nodes of the global envelope, 0–100
-HUE_T, HUE_L = 60, 101   # hue × lightness nodes of the envelope at hue strength ½
-BAND_T = 360             # hue nodes of the band tables
+HUE_T, HUE_L = 45, 101   # hue × lightness nodes of the envelope at hue strength ½
+BAND_T = 360             # hue nodes of the band table at hue strength ½ and 1 (at 0, every hue of the gamut table)
 PER_LINE = 6             # vec4 per line
 
 # XYZ to linear sRGB as rounded in the sRGB standard (IEC 61966-2-1), with which the gamut table was made
@@ -61,6 +61,23 @@ def mat3(m) -> str:
     """Row-major m as a GLSL mat3, which takes columns."""
     m = np.asarray(m, float)
     return "mat3(" + ", ".join(f(m[r, c], 10) for c in range(3) for r in range(3)) + ")"
+
+
+def half_table(name: str, values, comment: str) -> str:
+    """A table of 16-bit floats, two to a uint and eight to a uvec4, read through unpackHalf2x16."""
+    v = np.asarray(values, float).ravel()
+    v = np.concatenate([v, np.zeros(-len(v) % 8)])
+    if np.abs(v).max() > 60000:
+        raise SystemExit(f"{name} doesn't fit 16-bit floats")
+    bits = v.astype(np.float16).view(np.uint16).astype(np.uint32)
+    words = bits[0::2] | (bits[1::2] << 16)         # unpackHalf2x16 takes x from the low half
+    quads = [f"uvec4({', '.join(f'0x{w:08x}u' for w in words[i:i + 4])})" for i in range(0, len(words), 4)]
+    lines = [", ".join(quads[i:i + PER_LINE]) for i in range(0, len(quads), PER_LINE)]
+    body = ",\n  ".join(lines)
+    accessor = name.lower().replace("mhsl_", "")
+    accessor = "mhsl" + "".join(w.capitalize() for w in accessor.split("_")) + "At"
+    return (f"// {comment}\nconst uvec4 {name}[{len(quads)}] = uvec4[](\n  {body});\n"
+            f"float {accessor}(int i) {{ return unpackHalf2x16({name}[i >> 3][(i >> 1) & 3])[i & 1]; }}\n")
 
 
 def table(name: str, values, comment: str, digits: int) -> str:
@@ -135,20 +152,23 @@ def generate() -> str:
     # band: per hue, least and most colourful point of ℓ 25–75 after the hue envelope. At strength 0 it
     # follows the sharp peaks of the gamut and is kept at every hue of the gamut table; at ½ and 1 it is smooth.
     band_mask = (ell >= sf.BAND[0]) & (ell <= sf.BAND[1])
-    band0 = [logc[:, band_mask].min(1), logc[:, band_mask].max(1)]
     ib = np.round(np.arange(BAND_T) * (360 / BAND_T) / sf.DTH).astype(int) % n
-    band = []
+    band = [logc[:, band_mask].min(1), logc[:, band_mask].max(1)]
     for s in (0.5, 1.0):
         log_ct = np.minimum(env[s], logc)
         band += [log_ct[ib][:, band_mask].min(1), log_ct[ib][:, band_mask].max(1)]
+    # stored as the difference from a constant near their middle, where 16-bit floats are finest
+    band = np.concatenate(band)
+    band_offset = float(np.round((band.min() + band.max()) / 2, 2))
     split = split_region()
     if not np.allclose(split, sf.SPLIT):
         raise SystemExit(f"the split region is now {split}: update SPLIT in py/src/mhsl/_surface.py")
 
     # viewing-condition constants, as alch26.py computes them
     out = [BEGIN + " (glsl/tools/build-tables.py, don't edit)",
-           "// Each table is packed four values to a vec4 and read value by value through the function below",
-           "// it, since some mobile GPUs reject arrays of more than about 4,096 elements.",
+           "// Each table is packed four values to a vec4, or eight 16-bit values to a uvec4, and read value by",
+           "// value through the function below it, since some mobile GPUs reject arrays of more than about",
+           "// 4,096 elements. Small tables also compile faster on some phones.",
            "",
            f"const mat3 MHSL_RGB_TO_XYZ = {mat3(a26.RGB_TO_XYZ)};",
            f"const mat3 MHSL_XYZ_TO_RGB = {mat3(a26.XYZ_TO_RGB)};",
@@ -175,13 +195,14 @@ def generate() -> str:
            table("MHSL_GAMUT_MAX", gmax, "Gamut edge of the most colourful hue, at the same lightnesses.", 7),
            f"const int MHSL_HUE_T = {HUE_T};",
            f"const int MHSL_HUE_L = {HUE_L};",
-           table("MHSL_HUE", hue, f"Envelope at hue strength ½, as log colourfulness above the global envelope, at OKLab hues "
-                 f"0, {360 / HUE_T:g}, …\n// and lightness 0, {100 / (HUE_L - 1):g}, …, 100; a line per hue.", 6),
+           half_table("MHSL_HUE", hue, f"Envelope at hue strength ½, as log colourfulness above the global envelope, at OKLab hues "
+                      f"0, {360 / HUE_T:g}, …\n// and lightness 0, {100 / (HUE_L - 1):g}, …, 100; a run of {HUE_L} per hue."),
            f"const int MHSL_BAND0_T = {n};",
-           table("MHSL_BAND0", np.concatenate(band0), f"Lightness band 25–75 at hue strength 0: log colourfulness of its least, "
-                 f"then most colourful point,\n// at OKLab hues 0, {sf.DTH:g}, … (every hue of the libraries' gamut table).", 6),
            f"const int MHSL_BAND_T = {BAND_T};",
-           table("MHSL_BAND", np.concatenate(band), f"The same at hue strength ½, then 1, at OKLab hues 0, {360 / BAND_T:g}, …", 6),
+           f"const float MHSL_BAND_OFFSET = {f(band_offset)};",
+           half_table("MHSL_BAND", band - band_offset, f"Lightness band 25–75 at hue strength 0, ½, then 1: log colourfulness of its least, then most\n"
+                      f"// colourful point, minus MHSL_BAND_OFFSET; at strength 0 at OKLab hues 0, {sf.DTH:g}, … (every hue of the\n"
+                      f"// libraries' gamut table, since it follows the gamut's sharp peaks), at ½ and 1 at hues 0, {360 / BAND_T:g}, …"),
            "",
            "// Where rays of constant hue and lightness leave sRGB and come back in (OKLab hue from, to, and",
            "// lightness up to), found in the gamut table. There the shader finds the edge by bisection, as the table",

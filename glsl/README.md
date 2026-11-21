@@ -58,7 +58,12 @@ Where s = 1 lies inside sRGB the two give nearly the same colours. On the gamut 
 
 # Size and speed
 
-The libraries' gamut table, 1'440 × 541 values, is far too large for a shader. The shader needs only small tables, 2'819 `vec4` in all, packed four values to a `vec4`. No array holds more than 1'515 `vec4`, since some mobile GPUs (graphics processing units) reject arrays of more than about 4'096 elements. The file is about 150 KB.
+The libraries' gamut table, 1'440 × 541 values, is far too large for a shader. The shader needs only small tables:
+
+- **Small tables at full precision:** the hue knots and the two tables over lightness, 224 `vec4`, four values to a `vec4`.
+- **The two large tables in 16-bit floats:** the envelope at hue strength ½ and the lightness band, 1'109 `uvec4`, eight values to a `uvec4`, read with `unpackHalf2x16`.
+
+No array holds more than 569 elements, since some mobile GPUs (graphics processing units) reject arrays of more than about 4'096. The file is about 105 KB.
 
 The shader is heavier than a closed formula. Most of the work is inverting CAM16, which takes a few steps per colour to find the hue, and more where the shader has to find the gamut edge. Per pixel of a picker plane:
 
@@ -73,11 +78,17 @@ Compiling takes longer on phones. On the Android phone tested, the browser compi
 
 | First compile | Apple M5 Max | Samsung Xclipse 940 (Android) |
 |---|---:|---:|
-| `mhslToSrgb` | 0.3 s | 2.0 s |
-| `mhslFromSrgb` | 0.3 s | 1.9 s |
-| both in one shader | 0.6 s | 5.2 s |
+| `mhslToSrgb` | 0.3 s | 0.6 s |
+| `mhslFromSrgb` | 0.3 s | 0.6 s |
+| both in one shader | 0.5 s | 1.5 s |
 
-Some mobile drivers copy a constant array once for every place in the code that reads it with a computed index. So mhsl.glsl reads each table from a single place, inside a loop. Before that, mhslToSrgb took about 13 s to compile on the Samsung phone. Use only the functions you need, since each further call of mhslToSrgb or mhslFromSrgb adds to the compile time.
+On the Samsung phone, compile time grew with the size of each table times the number of places in the code that read it. The driver seems to copy a constant array for every place that reads it with a computed index. So mhsl.glsl:
+
+- reads each table from a single place, inside a loop
+- makes the length of those short loops known only at runtime, since the compiler would otherwise unroll them into as many places again
+- keeps the two large tables in 16-bit floats
+
+Before these changes, mhslToSrgb took about 13 s to compile on the Samsung phone. Use only the functions you need, since each further call of mhslToSrgb or mhslFromSrgb adds to the compile time.
 
 # Accuracy and tests
 
@@ -85,14 +96,14 @@ Compared with [mhsl.js](../js/mhsl.js) on a grid of 41'580 coordinates and 5'832
 
 | Weights | Mode | mHSL to sRGB, largest difference | ΔE × 100 | sRGB to mHSL, largest Δs |
 |---|---|---:|---:|---:|
-| (1, 0, 0), (1, 0, 1) | both | 0.00/255 | 0.00 | 0.001 |
-| (1, 1, 1) | both | 0.31/255 | 0.04 | 0.002 |
-| (1, 1, 0) | both | 1.14/255 | 0.07 | 0.005 |
+| (1, 0, 0), (1, 0, 1) | both | 0.02/255 | 0.00 | 0.001 |
+| (1, 1, 1) | both | 0.31/255 | 0.07 | 0.004 |
+| (1, 1, 0) | both | 1.10/255 | 0.10 | 0.006 |
 | (0, 1, 0) | fast | 12.6/255 | 0.57 | 0.029 |
 | (0, 0, 1), (0, 1, 1) | fast | 3.2/255 | 0.33 | 0.021 |
-| (0, 1, 0), (0, 0, 1), (0, 1, 1) | matching | 0.05/255 | 0.00 | 0.0002 |
+| (0, 1, 0), (0, 0, 1), (0, 1, 1) | matching | 0.07/255 | 0.00 | 0.0002 |
 
-l agrees to 5 × 10⁻⁵ and h to 0.001° throughout. A round trip from sRGB to mHSL and back, all in the shader, returns every colour the weights reach to within 0.84/255 in the fast mode and 0.06/255 when matching. The largest differences in the fast mode are colours on the gamut edge with one channel near 0, where the sRGB curve turns a tiny difference in light into several 8-bit steps. The difference at (1, 1, 0) comes from the table of the surface at hue strength ½: it is smooth across hue but has kinks across lightness, where its 101 lightness steps blur it by up to 0.8 %.
+l agrees to 5 × 10⁻⁵ and h to 0.001° throughout. A round trip from sRGB to mHSL and back, all in the shader, returns every colour the weights reach to within 0.82/255 in the fast mode and 0.06/255 when matching. The largest differences in the fast mode are colours on the gamut edge with one channel near 0, where the sRGB curve turns a tiny difference in light into several 8-bit steps. The difference at (1, 1, 0) and (1, 1, 1) comes from the table of the surface at hue strength ½. Across hue it's smooth, and 45 steps of 8° are enough. Across lightness it has kinks, and its 101 lightness steps blur it by up to 0.8 %. The Samsung Xclipse 940 gives the same results as the Apple M5 Max, to the second decimal.
 
 To check it on your GPU, serve the repository root over HTTP and open [/glsl/test/](./test/index.html). It tests both modes, checks that s = 1 changes smoothly as the hue strength sweeps from 0 to 1 (the shader's largest step between neighbouring settings has to stay within 1.5 times the libraries'), and also times a 1024 × 1024 plane for each weight setting, on the GPU where the browser allows timer queries. Treat those times as a rough guide: on the Mac they weren't consistent between plane sizes. If the page fails, it says at which step and keeps the results up to that point. For example, from the repository root:
 
