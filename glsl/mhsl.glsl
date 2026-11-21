@@ -803,13 +803,18 @@ float mhslMarginAt(float ell, float c, float theta, inout vec2 hs, bool fit) {
   return (g >= 0.0 && c >= 0.5 && abs(mhslWrap180(mhslOklabHue(xyz) - theta)) >= 1.0) ? -1.0 : g;
 }
 
-// Colourfulness at lightness ell from a table over lightness 0, …, 100 (MHSL_GLOBAL or MHSL_GAMUT_MAX).
-float mhslByLightness(bool gamutMax, float ell) {
+// Colourfulness at lightness ell from the two tables over lightness 0, …, 100: the soft lower envelope
+// over all hues (MHSL_GLOBAL), then the largest colourfulness in sRGB at any hue (MHSL_GAMUT_MAX).
+// Tables are read in loops throughout, each from one place in the code: some mobile drivers copy a
+// constant array for every place that reads it with a computed index, and the shader then took many
+// seconds to compile on a phone.
+vec2 mhslByLightness(float ell) {
   float x = clamp(ell, 0.0, 100.0) * (float(MHSL_GLOBAL_L - 1) / 100.0);
   int i = min(int(x), MHSL_GLOBAL_L - 2);
-  float a = gamutMax ? mhslGamutMaxAt(i) : mhslGlobalAt(i);
-  float b = gamutMax ? mhslGamutMaxAt(i + 1) : mhslGlobalAt(i + 1);
-  return mix(a, b, x - float(i));
+  float v[4];                          // global at i, i + 1, then gamut maximum at i, i + 1
+  for (int q = 0; q < 4; q++) v[q] = q < 2 ? mhslGlobalAt(i + q) : mhslGamutMaxAt(i + q - 2);
+  float w = x - float(i);
+  return vec2(mix(v[0], v[1], w), mix(v[2], v[3], w));
 }
 
 // Largest colourfulness inside sRGB at lightness ell and OKLab hue theta: the gamut edge, as in the
@@ -915,50 +920,43 @@ float mhslGamutEdge(float ell, float theta, float lo, float hi, inout vec2 hs, b
   return lo;
 }
 
-// Log colourfulness of the soft lower envelope over all hues (hue strength 1).
-float mhslEnvelopeGlobal(float ell) {
-  return log(max(mhslByLightness(false, ell), 1e-12));
-}
-
-// The envelope table at hue strength ½ on lightness node j, at hue position t (in table steps), cubic
-// (Catmull-Rom) across hue.
-float mhslHueRow(int j, float t) {
-  int i = int(floor(t));
-  float w = t - float(i);
-  float p0 = mhslHueAt(((i + MHSL_HUE_T - 1) % MHSL_HUE_T) * MHSL_HUE_L + j);
-  float p1 = mhslHueAt((i % MHSL_HUE_T) * MHSL_HUE_L + j);
-  float p2 = mhslHueAt(((i + 1) % MHSL_HUE_T) * MHSL_HUE_L + j);
-  float p3 = mhslHueAt(((i + 2) % MHSL_HUE_T) * MHSL_HUE_L + j);
+float mhslCatmullRom(float p0, float p1, float p2, float p3, float w) {
   return p1 + 0.5 * w * (p2 - p0 + w * (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3 + w * (3.0 * (p1 - p2) + p3 - p0)));
 }
 
-// Log colourfulness of the soft lower envelope at hue strength ½: the global envelope plus the table,
-// cubic across hue, where it is smooth, and linear across lightness, where it has kinks.
-float mhslEnvelopeHue(float theta, float ell) {
+// The soft lower envelope at hue strength ½, as log colourfulness above the global envelope: from the
+// table, cubic (Catmull-Rom) across hue, where it is smooth, and linear across lightness, where it has
+// kinks. The eight values are read in one loop.
+float mhslHueOffset(float theta, float ell) {
   float x = clamp(ell, 0.0, 100.0) * (float(MHSL_HUE_L - 1) / 100.0);
   int j = min(int(x), MHSL_HUE_L - 2);
   float t = mod(theta, 360.0) * (float(MHSL_HUE_T) / 360.0);
-  return mhslEnvelopeGlobal(ell) + mix(mhslHueRow(j, t), mhslHueRow(j + 1, t), x - float(j));
+  int i = int(floor(t));
+  float w = t - float(i);
+  float p[8];                          // hues i − 1 … i + 2 on lightness node j, then on j + 1
+  for (int q = 0; q < 8; q++) {
+    p[q] = mhslHueAt(((i + (q & 3) + MHSL_HUE_T - 1) % MHSL_HUE_T) * MHSL_HUE_L + j + (q >> 2));
+  }
+  return mix(mhslCatmullRom(p[0], p[1], p[2], p[3], w), mhslCatmullRom(p[4], p[5], p[6], p[7], w), x - float(j));
 }
 
 // The plateau of the lightness weight at OKLab hue theta, for hue strength level (0, 1, 2 for 0, ½, 1)
 // and lightness strength sL: between the most (sL 0) and least (sL 1) colourful point of the band.
 float mhslPlateau(float theta, int level, float sL) {
-  if (level == 0) {                    // linear between the hues of the gamut table
-    float t0 = mod(theta, 360.0) / MHSL_THETA_STEP;
-    int i0 = min(int(t0), MHSL_BAND0_T - 1);
-    int k0 = i0 + 1 == MHSL_BAND0_T ? 0 : i0 + 1;
-    float w0 = t0 - float(i0);
-    return mix(mix(mhslBand0At(MHSL_BAND0_T + i0), mhslBand0At(MHSL_BAND0_T + k0), w0),
-               mix(mhslBand0At(i0), mhslBand0At(k0), w0), sL);
+  bool zero = level == 0;              // level 0: linear between the hues of the gamut table
+  int n = zero ? MHSL_BAND0_T : MHSL_BAND_T;
+  float t = mod(theta, 360.0) * (zero ? 1.0 / MHSL_THETA_STEP : float(MHSL_BAND_T) / 360.0);
+  int i = min(int(t), n - 1);
+  int k = i + 1 == n ? 0 : i + 1;
+  int lo = zero ? 0 : (2 * level - 2) * MHSL_BAND_T;
+  int hi = zero ? MHSL_BAND0_T : lo + MHSL_BAND_T;
+  float v[4];                          // most colourful point at hues i, k, then least colourful
+  for (int q = 0; q < 4; q++) {
+    int at = (q < 2 ? hi : lo) + ((q & 1) == 0 ? i : k);
+    v[q] = zero ? mhslBand0At(at) : mhslBandAt(at);
   }
-  float t = mod(theta, 360.0) * (float(MHSL_BAND_T) / 360.0);
-  int i = min(int(t), MHSL_BAND_T - 1);
-  int k = i + 1 == MHSL_BAND_T ? 0 : i + 1;
-  int lo = (2 * level - 2) * MHSL_BAND_T;
-  int hi = lo + MHSL_BAND_T;
   float w = t - float(i);
-  return mix(mix(mhslBandAt(hi + i), mhslBandAt(hi + k), w), mix(mhslBandAt(lo + i), mhslBandAt(lo + k), w), sL);
+  return mix(mix(v[0], v[1], w), mix(v[2], v[3], w), sL);
 }
 
 float mhslSoftmin(float a, float b) {
@@ -972,11 +970,6 @@ vec2 mhslStrengths(vec3 weights) {
   float sum = w.x + w.y + w.z;
   w = sum > 0.0 ? w / sum : vec3(1.0 / 3.0);
   return vec2(w.x / max(w.x + w.y, w.z), w.z / max(w.z + w.y, w.x));
-}
-
-// Log colourfulness of the hue envelope at hue strength level (0, 1, 2 for 0, ½, 1); level 0 has none.
-float mhslEnvelope(float theta, float ell, int level) {
-  return level == 1 ? mhslEnvelopeHue(theta, ell) : (level == 2 ? mhslEnvelopeGlobal(ell) : 0.0);
 }
 
 // The hue strength as two neighbouring levels (0, 1, 2 for 0, ½, 1) and the weight of the upper one.
@@ -1000,11 +993,22 @@ float mhslC1Node(float theta, float ell, vec3 levels, float sL, inout float gues
   float taper = x * x * (3.0 - 2.0 * x);
   if (taper <= 0.0) return 0.0;
   int la = int(levels.x), lb = int(levels.y);
-  bool two = lb != la;
-  float plateauA = sL > 0.0 ? mhslPlateau(theta, la, sL) : 0.0;
-  float plateauB = two && sL > 0.0 ? mhslPlateau(theta, lb, sL) : plateauA;
-  float envA = mhslEnvelope(theta, ell, la);
-  float envB = two ? mhslEnvelope(theta, ell, lb) : envA;
+  vec2 byL = mhslByLightness(ell);
+  float global = log(max(byL.x, 1e-12));
+  // plateau and envelope at both levels, in one loop (the second only if the levels differ)
+  float pl[2];
+  float en[2];
+  for (int q = 0; q < 2; q++) {
+    if (q == 1 && lb == la) {
+      pl[1] = pl[0];
+      en[1] = en[0];
+      break;
+    }
+    int lv = q == 0 ? la : lb;
+    pl[q] = sL > 0.0 ? mhslPlateau(theta, lv, sL) : 0.0;
+    en[q] = lv == 0 ? 0.0 : global + (lv == 1 ? mhslHueOffset(theta, ell) : 0.0);
+  }
+  float plateauA = pl[0], plateauB = pl[1], envA = en[0], envB = en[1];
   // Where the weighted surface lies safely inside sRGB, the gamut edge doesn't change it, and one test
   // inside sRGB replaces the search for the edge. Without hue strength the soft minimum with the
   // plateau is the plateau itself, to within 5e-7, once the edge lies 10 τ above it. Level 0 without
@@ -1020,8 +1024,8 @@ float mhslC1Node(float theta, float ell, vec3 levels, float sL, inout float gues
       return exp(mix(logA, logB, levels.z)) * taper;
     }
   }
-  float lo = guess > 0.0 ? 0.96 * guess : 0.999 * mhslByLightness(false, ell);
-  float hi = guess > 0.0 ? 1.04 * guess : 1.02 * mhslByLightness(true, ell) + 0.01;
+  float lo = guess > 0.0 ? 0.96 * guess : 0.999 * byL.x;
+  float hi = guess > 0.0 ? 1.04 * guess : 1.02 * byL.y + 0.01;
   float edge = mhslGamutEdge(ell, theta, lo, hi, hs, false);
   guess = edge;
   if (edge <= 0.0) return 0.0;
@@ -1059,14 +1063,19 @@ float mhslC1(float theta, float ell, vec3 weights, inout vec2 hs) {
   // Near the blue primary, where rays leave sRGB and come back in, the edge between two nodes of the
   // table can lie on either stretch, so even the fast mode reads it from the nodes there.
   bool split = hue >= MHSL_SPLIT.x - MHSL_THETA_STEP && hue <= MHSL_SPLIT.y && ell <= MHSL_SPLIT.z;
-  if (MHSL_MATCH_LIBRARIES == 0 && !split) return mhslC1Node(hue, ell, levels, st.y, guess, hs);
+  bool nodes = MHSL_MATCH_LIBRARIES != 0 || split;
   float t = hue / MHSL_THETA_STEP;
   float i0 = floor(t);
   vec3 en = mhslEllNodes(ell);
-  float v[6];                          // (b, a, c) on the lower lightness node, then (c, b, a) on the upper
+  // mhslC1Node is called from one place, in this loop, so that it is compiled once: at the colour
+  // itself, or at the six nodes, (b, a, c) on the lower lightness node, then (c, b, a) on the upper.
+  float v[6];
   for (int k = 0; k < 6; k++) {
+    if (k == 1 && !nodes) return v[0];
     int col = k == 0 || k == 4 ? 1 : (k == 1 || k == 5 ? 0 : 2);
-    v[k] = mhslC1Node((i0 + float(col)) * MHSL_THETA_STEP, k < 3 ? en.x : en.y, levels, st.y, guess, hs);
+    float th = nodes ? (i0 + float(col)) * MHSL_THETA_STEP : hue;
+    float el = nodes ? (k < 3 ? en.x : en.y) : ell;
+    v[k] = mhslC1Node(th, el, levels, st.y, guess, hs);
   }
   float wt = t - i0;
   float row0 = mix(max(v[1], v[0]), max(v[0], v[2]), wt);

@@ -36,73 +36,132 @@ const SWEEP = { steps: 64, hues: 60, ls: 9, lightness: [0, 0.5] };
 const sweepInput = (x) => ({ h: (x % SWEEP.hues) * 6, s: 1, l: 10 + Math.floor(x / SWEEP.hues) * 10 });
 const sweepWeights = (k, lightness) => [k / SWEEP.steps, 1 - k / SWEEP.steps, lightness];
 
-const MAINS = {
-  forward: `
+// One fragment shader for all the tests, chosen by uKind, so that each mode compiles the library once
+// and calls mhslToSrgb and mhslFromSrgb from one place each (phones take seconds per compile). The
+// plane that is timed has a shader of its own (PLANE).
+const KINDS = { forward: 0, inverse: 1, roundTrip: 3, sweep: 4 };
+const MAIN = `
+uniform int uKind;
 void main() {
   ivec2 p = ivec2(gl_FragCoord.xy);
-  vec3 hsl = vec3(float(p.x) * 2.0, float(p.y % ${FWD.ss}) / 10.0, float(p.y / ${FWD.ss}) * 5.0);
-  o = vec4(mhslToSrgb(hsl, uWeights), 1.0);
-}`,
-  inverse: `
-void main() {
-  ivec2 p = ivec2(gl_FragCoord.xy);
-  vec3 rgb = vec3(float(p.x % ${INV.n}), float(p.x / ${INV.n}), float(p.y)) * 15.0 / 255.0;
-  o = vec4(mhslFromSrgb(rgb, uWeights), 1.0);
-}`,
-  plane: `
-void main() {
-  vec2 p = gl_FragCoord.xy / 1024.0;
-  o = vec4(mhslToSrgb(vec3(p.x * 360.0, 1.0, p.y * 100.0), uWeights), 1.0);
-}`,
-  sweep: `
-void main() {
-  ivec2 p = ivec2(gl_FragCoord.xy);
-  vec3 hsl = vec3(float(p.x % ${SWEEP.hues}) * 6.0, 1.0, 10.0 + float(p.x / ${SWEEP.hues}) * 10.0);
-  float k = float(p.y) / ${SWEEP.steps}.0;
-  o = vec4(mhslToSrgb(hsl, vec3(k, 1.0 - k, uWeights.z)), 1.0);
-}`,
-  roundTrip: `
-void main() {
-  ivec2 p = ivec2(gl_FragCoord.xy);
-  vec3 rgb = vec3(float(p.x % ${INV.n}), float(p.x / ${INV.n}), float(p.y)) * 15.0 / 255.0;
-  o = vec4(mhslToSrgb(mhslFromSrgb(rgb, uWeights), uWeights), 1.0);
-}`,
-};
+  vec3 w = uWeights;
+  vec3 hsl;
+  if (uKind == 1 || uKind == 3) {          // inverse, round trip: 8-bit sRGB every 15
+    hsl = mhslFromSrgb(vec3(float(p.x % ${INV.n}), float(p.x / ${INV.n}), float(p.y)) * 15.0 / 255.0, w);
+  } else if (uKind == 0) {                 // forward grid
+    hsl = vec3(float(p.x) * 2.0, float(p.y % ${FWD.ss}) / 10.0, float(p.y / ${FWD.ss}) * 5.0);
+  } else {                                 // continuity sweep
+    hsl = vec3(float(p.x % ${SWEEP.hues}) * 6.0, 1.0, 10.0 + float(p.x / ${SWEEP.hues}) * 10.0);
+    float k = float(p.y) / ${SWEEP.steps}.0;
+    w = vec3(k, 1.0 - k, w.z);
+  }
+  if (uKind != 1) hsl = mhslToSrgb(hsl, w);
+  o = vec4(hsl, 1.0);
+}`;
 
-function createRunner(library) {
-  const gl = document.createElement('canvas').getContext('webgl2');
-  if (!gl) throw new Error('This browser has no WebGL2.');
+const PLANE = `
+void main() {
+  vec2 q = gl_FragCoord.xy / 1024.0;
+  o = vec4(mhslToSrgb(vec3(q.x * 360.0, 1.0, q.y * 100.0), uWeights), 1.0);
+}`;
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+// What the page is doing, and the results so far, so that an error can say where it happened.
+let where = 'starting';
+const summary = [];
+const steps = [];
+const trace = (line) => steps.push(line);
+const nans = (a) => { let n = 0; for (let i = 0; i < a.length; i++) if (Number.isNaN(a[i])) n++; return n; };
+const status = (text) => { where = text; document.getElementById('results').textContent = text; };
+
+async function createRunner(library) {
+  const canvas = document.createElement('canvas');
+  let lost = false;
+  canvas.addEventListener('webglcontextlost', (e) => { lost = true; e.preventDefault(); });
+  let why = '';
+  canvas.addEventListener('webglcontextcreationerror', (e) => { why = e.statusMessage; });
+  const gl = canvas.getContext('webgl2');
+  if (!gl) {
+    throw new Error(`The browser didn't give this page a WebGL2 context${why ? ` (${why})` : ''}. `
+      + 'If other WebGL2 pages work, the browser has probably blocked WebGL for this address after an '
+      + 'earlier crash of its GPU process; closing the browser completely and opening it again lifts that.');
+  }
   if (!gl.getExtension('EXT_color_buffer_float')) throw new Error('This GPU cannot render to float textures.');
   const quad = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, quad);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-  const compile = (type, source) => {
-    const shader = gl.createShader(type);
-    gl.shaderSource(shader, source);
-    gl.compileShader(shader);
-    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader));
-    return shader;
+  const shader = (type, source) => {
+    const sh = gl.createShader(type);
+    gl.shaderSource(sh, source);
+    gl.compileShader(sh);
+    return sh;
   };
-  const vertex = compile(gl.VERTEX_SHADER, '#version 300 es\nin vec2 aPos;\nvoid main() { gl_Position = vec4(aPos, 0.0, 1.0); }');
-  const programs = {};
-  const program = (name) => {
-    if (programs[name]) return programs[name];
-    const p = gl.createProgram();
-    gl.attachShader(p, vertex);
-    gl.attachShader(p, compile(gl.FRAGMENT_SHADER,
-      `#version 300 es\nprecision highp float;\nprecision highp int;\n${library}\nuniform vec3 uWeights;\nout vec4 o;\n${MAINS[name]}`));
-    gl.linkProgram(p);
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
-    return (programs[name] = p);
+  const vertex = shader(gl.VERTEX_SHADER, '#version 300 es\nin vec2 aPos;\nvoid main() { gl_Position = vec4(aPos, 0.0, 1.0); }');
+  if (!gl.getShaderParameter(vertex, gl.COMPILE_STATUS)) {
+    throw new Error(`The WebGL context doesn't work: even a two-line vertex shader didn't compile (WebGL error ${gl.getError()}, `
+      + `context lost: ${lost || gl.isContextLost()}). An earlier step may have crashed the GPU process.`);
+  }
+  const parallel = gl.getExtension('KHR_parallel_shader_compile');
+  // Compiled in the background where the browser allows it (KHR_parallel_shader_compile), so the page
+  // stays responsive and the time can be measured. Returns the program and the seconds it took.
+  async function build(main, what) {
+    const t0 = performance.now();
+    const fragment = shader(gl.FRAGMENT_SHADER,
+      `#version 300 es\nprecision highp float;\nprecision highp int;\n${library}\nuniform vec3 uWeights;\nout vec4 o;\n${main}`);
+    const prog = gl.createProgram();
+    gl.attachShader(prog, vertex);
+    gl.attachShader(prog, fragment);
+    gl.linkProgram(prog);
+    if (parallel) {
+      while (!lost && !gl.getProgramParameter(prog, parallel.COMPLETION_STATUS_KHR)) {
+        status(`${what}… ${((performance.now() - t0) / 1000).toFixed(0)} s`);
+        await sleep(100);
+      }
+    }
+    const linked = !lost && gl.getProgramParameter(prog, gl.LINK_STATUS);
+    const seconds = (performance.now() - t0) / 1000;
+    if (!linked) {
+      const why = lost || gl.isContextLost()
+        ? 'the browser lost the WebGL context (the GPU or the browser gave up, often because compiling took too long)'
+        : gl.getShaderInfoLog(fragment) || gl.getProgramInfoLog(prog) || 'no message from the driver';
+      // each step on its own, since some browsers give no message at all
+      const steps = [
+        `vertex shader compiled: ${gl.getShaderParameter(vertex, gl.COMPILE_STATUS)}`,
+        `fragment shader compiled: ${gl.getShaderParameter(fragment, gl.COMPILE_STATUS)}`,
+        `linked: ${gl.getProgramParameter(prog, gl.LINK_STATUS)}`,
+        `WebGL error: ${gl.getError()}`,
+        `context lost: ${lost || gl.isContextLost()}`,
+        `background compiling: ${parallel ? 'yes' : 'no'}`,
+        `largest fragment uniform vectors: ${gl.getParameter(gl.MAX_FRAGMENT_UNIFORM_VECTORS)}`,
+        `shader source: ${library.length} characters`,
+      ];
+      throw new Error(`The shader didn't compile after ${seconds.toFixed(1)} s: ${why}\n\n${steps.join('\n')}`);
+    }
+    return { prog, seconds };
+  }
+  const { prog: p, seconds: compileSeconds } = await build(MAIN, 'Compiling');
+  trace(`compiled the tests in ${compileSeconds.toFixed(1)} s`);
+  // The plane is timed with a shader of its own, as a picker would use it: compiled when first timed.
+  let plane = null;
+  const use = (name, weights) => {
+    if (lost || gl.isContextLost()) throw new Error('The browser lost the WebGL context while the tests were running.');
+    where = `${where.replace(/ \[.*\]$/, '')} [${name}]`;
+    const prog = name === 'plane' ? plane : p;
+    gl.useProgram(prog);
+    if (prog === p) gl.uniform1i(gl.getUniformLocation(p, 'uKind'), KINDS[name]);
+    gl.uniform3f(gl.getUniformLocation(prog, 'uWeights'), ...weights);
+    return prog;
   };
   // Milliseconds per draw of width × height pixels into an 8-bit target, the median of several draws.
   // Measured on the GPU where the browser offers timer queries; otherwise by the clock, waiting for each
   // draw by reading back one pixel, which also counts the wait and so reads high.
   const timer = gl.getExtension('EXT_disjoint_timer_query_webgl2');
   async function time(name, weights, width, height, reps = 9) {
-    const p = program(name);
-    gl.useProgram(p);
-    gl.uniform3f(gl.getUniformLocation(p, 'uWeights'), ...weights);
+    if (name === 'plane' && !plane) {
+      plane = (await build(PLANE, 'Compiling the plane')).prog;
+      trace('compiled the plane');
+    }
+    const p = use(name, weights);
     const texture = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, texture);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
@@ -143,9 +202,7 @@ function createRunner(library) {
     return ms;
   }
   function run(name, weights, width, height) {
-    const p = program(name);
-    gl.useProgram(p);
-    gl.uniform3f(gl.getUniformLocation(p, 'uWeights'), ...weights);
+    const p = use(name, weights);
     const texture = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, texture);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, width, height, 0, gl.RGBA, gl.FLOAT, null);
@@ -166,7 +223,16 @@ function createRunner(library) {
     gl.deleteTexture(texture);
     return { out, ms };
   }
-  return { run, time, timed: timer ? 'GPU timer' : 'clock' };
+  const check = () => {
+    if (lost || gl.isContextLost()) throw new Error(`The browser lost the WebGL context during ${where}.`);
+  };
+  // frees the context, since browsers allow only a few at a time
+  const dispose = () => gl.getExtension('WEBGL_lose_context')?.loseContext();
+  return {
+    run: async (...a) => { const r = run(...a); await sleep(50); check(); trace(`${where}: drawn, ${nans(r.out)} NaN values`); return r; },
+    time: async (...a) => { const r = await time(...a); await sleep(50); check(); trace(`${where}: timed, ${r.toFixed(1)} ms`); return r; },
+    timed: timer ? 'GPU timer' : 'clock', compileSeconds, dispose,
+  };
 }
 
 const hueDiff = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
@@ -188,7 +254,7 @@ async function testWeights({ run, time }, w) {
   // forward
   {
     const W = FWD.hues, H = FWD.ls * FWD.ss;
-    const { out, ms } = run('forward', w, W, H);
+    const { out, ms } = await run('forward', w, W, H);
     let max = 0, over = 0, worst = null, de = 0;
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const inp = fwdInput(x, y);
@@ -204,7 +270,7 @@ async function testWeights({ run, time }, w) {
   // inverse
   {
     const W = INV.n * INV.n, H = INV.n;
-    const { out, ms } = run('inverse', w, W, H);
+    const { out, ms } = await run('inverse', w, W, H);
     let dl = 0, ds = 0, dh = 0, worstS = null;
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const ref = fromSrgb(invInput(x, y), w);
@@ -221,7 +287,7 @@ async function testWeights({ run, time }, w) {
   // round trip, for the colours these weights reach
   {
     const W = INV.n * INV.n, H = INV.n;
-    const { out, ms } = run('roundTrip', w, W, H);
+    const { out, ms } = await run('roundTrip', w, W, H);
     let max = 0, n = 0;
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const rgb = invInput(x, y);
@@ -239,9 +305,9 @@ async function testWeights({ run, time }, w) {
 
 // The hue strength swept from 0 to 1 at a fixed lightness weight: the largest step in ΔE × 100 between
 // neighbouring settings, in the shader and in the libraries, and the largest difference from them.
-function testSweep({ run }, lightness) {
+async function testSweep({ run }, lightness) {
   const W = SWEEP.hues * SWEEP.ls, H = SWEEP.steps + 1;
-  const { out } = run('sweep', [0, 0, lightness], W, H);
+  const { out } = await run('sweep', [0, 0, lightness], W, H);
   const at = (x, k) => { const i = 4 * (k * W + x); return [out[i], out[i + 1], out[i + 2]]; };
   // one weight setting at a time, since the libraries keep only a few surfaces
   const refs = [];
@@ -266,15 +332,18 @@ const fmt255 = (x) => `${(x * 255).toFixed(2)}/255`;
 async function main() {
   const library = await (await fetch(`../mhsl.glsl?${Date.now()}`)).text();
   const sections = [];
-  const summary = [gpuName(), navigator.userAgent];
+  summary.push(gpuName(), navigator.userAgent);
   let allPass = true;
   for (const mode of MODES) {
     const L = mode.limits;
-    const runner = createRunner(mode.prefix + library);
+    status(`${mode.name}: compiling…`);
+    const runner = await createRunner(mode.prefix + library);
     const rows = [];
     let modePass = true;
-    summary.push(`${mode.name} (plane timed by ${runner.timed})`);
+    summary.push(`${mode.name} (compiled in ${runner.compileSeconds.toFixed(1)} s, plane timed by ${runner.timed})`);
     for (const w of WEIGHTS) {
+      status(`${mode.name}: testing (${w.join(', ')})…`);
+      await sleep(0);
       const r = await testWeights(runner, w);
       const pass = {
         forward: r.forward.max <= (L.srgb ?? Infinity) && r.forward.de <= L.de,
@@ -295,7 +364,9 @@ async function main() {
     }
     const sweepRows = [];
     for (const lightness of SWEEP.lightness) {
-      const r = testSweep(runner, lightness);
+      status(`${mode.name}: sweeping the hue weight…`);
+      await sleep(0);
+      const r = await testSweep(runner, lightness);
       const pass = r.step <= 1.5 * r.libStep;
       modePass &&= pass;
       sweepRows.push(`<tr><td>(s, 1 − s, ${lightness})</td>
@@ -304,9 +375,11 @@ async function main() {
       console.log(JSON.stringify({ mode: mode.name, sweep: lightness, ...r }));
       summary.push(`sweep (s,1-s,${lightness}) step ${r.step.toFixed(2)} lib ${r.libStep.toFixed(2)} dE ${r.de.toFixed(2)}`);
     }
+    runner.dispose();
     allPass &&= modePass;
     summary.push(modePass ? 'PASS' : 'FAIL');
     sections.push(`<h2>${mode.name}: <span class="${cls(modePass)}">${modePass ? 'pass' : 'fail'}</span></h2>
+    <p>Compiled in ${runner.compileSeconds.toFixed(1)} s.</p>
     <table>
       <tr><th>Weights</th><th>Forward, largest difference</th><th>over 1/255</th><th>ΔE × 100</th><th>Inverse, largest Δl / Δs / Δh</th><th>Round trip (colours)</th><th>1024 × 1024 plane</th></tr>
       ${rows.join('\n')}
@@ -329,13 +402,20 @@ async function main() {
 
 // The GPU, where the browser tells it.
 function gpuName() {
-  const gl = document.createElement('canvas').getContext('webgl2');
-  if (!gl) return 'no WebGL2';
+  const canvas = document.createElement('canvas');
+  let why = '';
+  canvas.addEventListener('webglcontextcreationerror', (e) => { why = e.statusMessage; });
+  const gl = canvas.getContext('webgl2');
+  if (!gl) return `no WebGL2 context${why ? `: ${why}` : ''}`;
   const ext = gl.getExtension('WEBGL_debug_renderer_info');
-  return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+  const name = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+  gl.getExtension('WEBGL_lose_context')?.loseContext();
+  return name;
 }
 
 main().catch((e) => {
-  document.getElementById('results').innerHTML = `<pre class="fail">${String(e.message || e)}</pre>`;
+  if (!summary.length) summary.push(gpuName(), navigator.userAgent);
+  document.getElementById('results').innerHTML = `<pre class="fail" style="white-space: pre-wrap">${String(e.message || e)}\n`
+    + `While: ${where}\n\nSteps:\n${steps.join('\n')}\n\nResults so far:\n${summary.join('\n')}</pre>`;
   console.error(e);
 });

@@ -67,7 +67,17 @@ The shader is heavier than a closed formula. Most of the work is inverting CAM16
 | Fast | 5–7 | 20–22 |
 | Matching the libraries | 16–17 | 71–72 |
 
-The weighted settings need fewer because their s = 1 mostly lies inside sRGB, and one check there replaces the search for the edge. The shader compiles in about 0.2 s on an Apple M5 Max. It hasn't been timed on a phone yet.
+The weighted settings need fewer because their s = 1 mostly lies inside sRGB, and one check there replaces the search for the edge.
+
+Compiling takes longer on phones. On the Android phone tested, the browser compiled the shader for the GPU only at its first draw, so the page waited that long before anything showed. Afterwards the browser keeps the compiled shader, and the same shader loads at once the next time.
+
+| First compile | Apple M5 Max | Samsung Xclipse 940 (Android) |
+|---|---:|---:|
+| `mhslToSrgb` | 0.3 s | 2.0 s |
+| `mhslFromSrgb` | 0.3 s | 1.9 s |
+| both in one shader | 0.6 s | 5.2 s |
+
+Some mobile drivers copy a constant array once for every place in the code that reads it with a computed index. So mhsl.glsl reads each table from a single place, inside a loop. Before that, mhslToSrgb took about 13 s to compile on the Samsung phone. Use only the functions you need, since each further call of mhslToSrgb or mhslFromSrgb adds to the compile time.
 
 # Accuracy and tests
 
@@ -82,9 +92,9 @@ Compared with [mhsl.js](../js/mhsl.js) on a grid of 41'580 coordinates and 5'832
 | (0, 0, 1), (0, 1, 1) | fast | 3.2/255 | 0.33 | 0.021 |
 | (0, 1, 0), (0, 0, 1), (0, 1, 1) | matching | 0.05/255 | 0.00 | 0.0002 |
 
-l agrees to 5 × 10⁻⁵ and h to 0.001° throughout. A round trip from sRGB to mHSL and back, all in the shader, returns every colour the weights reach to within 0.84/255 in the fast mode and 0.05/255 when matching. The largest differences in the fast mode are colours on the gamut edge with one channel near 0, where the sRGB curve turns a tiny difference in light into several 8-bit steps. The difference at (1, 1, 0) comes from the table of the surface at hue strength ½: it is smooth across hue but has kinks across lightness, where its 101 lightness steps blur it by up to 0.8 %.
+l agrees to 5 × 10⁻⁵ and h to 0.001° throughout. A round trip from sRGB to mHSL and back, all in the shader, returns every colour the weights reach to within 0.84/255 in the fast mode and 0.06/255 when matching. The largest differences in the fast mode are colours on the gamut edge with one channel near 0, where the sRGB curve turns a tiny difference in light into several 8-bit steps. The difference at (1, 1, 0) comes from the table of the surface at hue strength ½: it is smooth across hue but has kinks across lightness, where its 101 lightness steps blur it by up to 0.8 %.
 
-To check it on your GPU, serve the repository root over HTTP and open [/glsl/test/](./test/index.html). It tests both modes, checks that s = 1 changes smoothly as the hue strength sweeps from 0 to 1 (the shader's largest step between neighbouring settings has to stay within 1.5 times the libraries'), and also times a 1024 × 1024 plane for each weight setting, on the GPU where the browser allows timer queries. Treat those times as a rough guide: on the Mac they weren't consistent between plane sizes. For example, from the repository root:
+To check it on your GPU, serve the repository root over HTTP and open [/glsl/test/](./test/index.html). It tests both modes, checks that s = 1 changes smoothly as the hue strength sweeps from 0 to 1 (the shader's largest step between neighbouring settings has to stay within 1.5 times the libraries'), and also times a 1024 × 1024 plane for each weight setting, on the GPU where the browser allows timer queries. Treat those times as a rough guide: on the Mac they weren't consistent between plane sizes. If the page fails, it says at which step and keeps the results up to that point. For example, from the repository root:
 
 ```bash
 python3 -m http.server 8765
