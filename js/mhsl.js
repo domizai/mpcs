@@ -13,7 +13,7 @@
 // adapting luminance 20 cd/m², background 20, average surround, complete adaptation.
 // See colour-space.md in the repository for the full definition.
 
-import { THETA_COUNT, THETA_STEP, ELL, LOG_MIN, LOG_MAX, KNOT_THETA, KNOT_H, SPLIT, CMAX_B64 } from './mhsl-table.js';
+import { THETA_COUNT, THETA_STEP, ELL, LOG_MIN, LOG_MAX, KNOT_THETA, KNOT_H, SPLIT, CMAX_RESIDUALS_B64 } from './mhsl-table.js';
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const mod = (a, n) => ((a % n) + n) % n;
@@ -326,16 +326,28 @@ const K = 0.004, TAU = 0.01, TOP_TAPER = 0.5, BAND = [25, 75];
 const NT = THETA_COUNT, NE = ELL.length;
 
 // The gamut table, decoded lightness by lightness (column-major: index j·NT + i for lightness j, hue i), so that a
-// lightness column is contiguous.
+// lightness column is contiguous. It is stored hue by hue, each 16-bit value q as its difference from left + above −
+// diagonal (previous lightness, previous hue), zigzag-coded in base-128 varints (see tools/build-table.py).
 const LOGC = new Float64Array(NT * NE);
 const HAS_COLOUR = new Uint8Array(NT * NE);
 {
-  const bin = atob(CMAX_B64);
+  const bin = atob(CMAX_RESIDUALS_B64);
   const floor = Math.log(1e-6); // log colourfulness is floored here, as in the reference implementation
+  const prev = new Int32Array(NE + 1);   // the previous hue's q, shifted by one: prev[j + 1] is lightness j
+  let pos = 0;
   for (let i = 0; i < NT; i++) {
+    let left = 0, diag = 0;
     for (let j = 0; j < NE; j++) {
-      const k = i * NE + j;       // the stored order: hue by hue
-      const q = bin.charCodeAt(2 * k) | (bin.charCodeAt(2 * k + 1) << 8);
+      let z = 0, shift = 0, byte;
+      do {
+        byte = bin.charCodeAt(pos++);
+        z += (byte & 127) * 2 ** shift;
+        shift += 7;
+      } while (byte & 128);
+      const above = prev[j + 1];
+      const q = left + above - diag + (z & 1 ? -(z + 1) / 2 : z / 2);
+      diag = above;
+      left = prev[j + 1] = q;
       const at = j * NT + i;
       HAS_COLOUR[at] = q !== 0 && j > 0 ? 1 : 0;   // ℓ = 0 is black
       LOGC[at] = q === 0 || j === 0 ? floor : Math.max(floor, LOG_MIN + ((q - 1) / 65534) * (LOG_MAX - LOG_MIN));

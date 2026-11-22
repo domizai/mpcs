@@ -36,7 +36,7 @@ col.reachable;   // false if the weights can't reach the colour, see Reach below
 
 For TypeScript and editor hints, copy [mhsl.d.ts](./mhsl.d.ts) next to it.
 
-Most of the module's size is the gamut table: 2.1 MB, or 1.5 MB when served compressed (gzip). The code itself is a few kilobytes.
+Most of the module's size is the gamut table: 1.06 MB, or about 0.17–0.18 MB when served compressed (gzip). The code itself is a few kilobytes. The table is smooth, so each value is stored as its difference from what its neighbours predict, which loses nothing. Loading the module, decoding included, takes about 13 ms in Node.js on an Apple M5 Max, slightly less than with the raw table before.
 
 
 # Properties
@@ -205,7 +205,7 @@ type Channels = { r: number; g: number; b: number };
 
 # Accuracy and tests
 
-The module matches the Python package in [py/](../py/README.md) to within 10⁻³ in s and 5 × 10⁻⁴ in sRGB. A round trip from sRGB to mHSL and back returns every colour the weights reach to within 2 × 10⁻¹¹. The gamut table is stored as 16-bit logarithms, with a relative error of at most 6 × 10⁻⁵. [tools/build-table.py](./tools/build-table.py) writes the table from the Python package's data, and [tools/make-golden.py](./tools/make-golden.py) writes the reference values the tests compare against. `npm test` first rebuilds `mhsl.min.js` with [esbuild](https://esbuild.github.io/) (`npm run build`), then runs the tests on both files. Run them with:
+The module matches the Python package in [py/](../py/README.md) to within 10⁻³ in s and 5 × 10⁻⁴ in sRGB. A round trip from sRGB to mHSL and back returns every colour the weights reach to within 2 × 10⁻¹¹. The gamut table is stored as 16-bit logarithms, with a relative error of at most 6 × 10⁻⁵, and encoded losslessly as differences from their neighbours. [tools/build-table.py](./tools/build-table.py) writes the table from the Python package's data, and [tools/make-golden.py](./tools/make-golden.py) writes the reference values the tests compare against. `npm test` first rebuilds `mhsl.min.js` with [esbuild](https://esbuild.github.io/) (`npm run build`), then runs the tests on both files. Run them with:
 
 ```bash
 cd js && npm install && npm test
