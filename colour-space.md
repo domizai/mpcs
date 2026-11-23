@@ -109,6 +109,12 @@ When the other evenness weight is at most ½, this is the plain trade w_H / (w_H
 
 A colour that the current weights can't reach converts to S = 1, the most colourful reachable colour at its hue and lightness.
 
+**What the weights change.** mHSL is a cylinder mapped into aLCh26. H and L map to θ and ℓ the same way under every weight setting; only the radial part depends on the weights, through c₁. So the weights decide where the cylinder's wall, S = 1, lies inside the sRGB solid: on its surface at (0, 1, 0), evened out around the hue circle at (1, 0, 0), levelled across lightness at (0, 0, 1). Between the wall and the surface lie the colours those weights can't reach.
+
+![The S = 1 surface for the three corner weights, in mHSL and in aLCh26](assets/design-weight-solids.png)
+
+The S = 1 surface at the three corners of the weights: in mHSL (top), the cylinder's wall, with the edge of the sRGB solid outside it; in aLCh26 (bottom), the same wall inside the sRGB solid. In the mHSL view, S above 1 is drawn compressed, as 1 + 0.75 tanh((S − 1) / 0.75), so the edge stays in the picture near black and white, where c₁ is small.
+
 ## mHSL to sRGB
 
 Given H, S, L and the weights (with c₁ built once per weight setting):
