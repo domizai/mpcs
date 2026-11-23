@@ -30,8 +30,9 @@ export interface Color {
   readonly alch: Alch;
   /** False if the input lay beyond what the weights reach; the colour was then moved to s = 1 at the same h and l. */
   readonly reachable: boolean;
-  /** A new colour with some coordinates changed, e.g. color.with({ l: 30 }). */
-  with(changes: Partial<Hsl>): Color;
+  /** A new colour with some coordinates (or the weights) changed, e.g. color.with({ l: 30 }). New weights keep
+   *  the coordinates, so the colour changes; reweight() keeps the colour instead. */
+  with(changes: Partial<Hsl> & { weights?: Weights }): Color;
   /** The same colour under other weights; moved to s = 1 if they can't reach it. */
   reweight(weights: Weights): Color;
   toString(): string;

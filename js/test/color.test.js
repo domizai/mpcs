@@ -43,6 +43,16 @@ test('round trips through the coordinates', () => {
 test('with and reweight', () => {
   const col = mhsl({ h: 100, s: 0.6, l: 60 });
   assert.deepEqual(col.with({ l: 30 }).value, { h: 100, s: 0.6, l: 30 });
+  // new weights in with(): same coordinates, other colour, as replace(weights=…) in Python
+  const rw0 = col.with({ weights: [1, 0, 0] });
+  assert.deepEqual(rw0.value, col.value);
+  assert.deepEqual(rw0.weights, [1, 0, 0]);
+  assert.notEqual(rw0.hex, col.hex);
+  assert.deepEqual(rw0.srgb, mhsl(col.value, [1, 0, 0]).srgb);
+  assert.deepEqual(col.with({ l: 30, weights: [1, 0, 0] }).value, { h: 100, s: 0.6, l: 30 });
+  assert.deepEqual(col.with({}).weights, col.weights);
+  assert.throws(() => col.with({ lightness: 30 }), /not lightness/);
+  assert.throws(() => col.with({ weights: [2, 0, 0] }));
   const rw = col.reweight([1, 0, 0]);
   assert.deepEqual(rw.srgb, col.srgb);
   assert.ok(close(rw.value.l, 60, 1e-6));

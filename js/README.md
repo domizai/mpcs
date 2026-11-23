@@ -19,7 +19,8 @@ col.alch;    // { l: 39.57, c: 30.92, h: 235.07 }, the aLCh26 coordinates
 // change lightness
 col = col.with({ l: 30 });
 
-// the same colour, under other weights
+// under other weights: the same colour if they reach it, otherwise the
+// most colourful one they reach at its hue and lightness (reachable is false)
 col = col.reweight([1, 1, 0]);
 
 // Supported input formats
@@ -89,13 +90,14 @@ color.alch: Alch
 // False if the input lay beyond what the weights reach
 color.reachable: boolean
 
-// A new colour with some coordinates changed, e.g. color.with({ l: 30 })
-color.with(changes: Partial<Hsl>): Color
+// A new colour with some coordinates (or the weights) changed, e.g. color.with({ l: 30 })
+color.with(changes: Partial<Hsl> & { weights?: Weights }): Color
 
-// The same colour, expressed under other weights; s changes, h and l stay.
-// If the new weights can't reach the colour, it moves (see Reach).
+// The same colour, expressed under other weights
 color.reweight(weights: Weights): Color
 ```
+
+`with({ weights })` keeps the coordinates, so the colour changes. `reweight(…)` keeps the colour, so s changes, while h and l stay the same. If the new weights can't reach the colour, it moves (see [Reach](#reach)). Any other key than `h`, `s`, `l` and `weights` in `with()` throws an error.
 
 To keep the coordinates and change the weights, make a new colour: `mhsl(color.value, weights)`.
 

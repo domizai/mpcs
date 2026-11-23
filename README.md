@@ -55,9 +55,10 @@ The weights are a triple (H, C, L): hue, chroma, lightness. Each is in [0, 1]. O
 | Lightness | (0, 0, 1) | perceptually even across L for that hue | Lightness ramp for a single hue |
 | Hue and lightness | (1, 0, 1) | same colourfulness everywhere the gamut allows | Hue-lightness field |
 | A disc at fixed L | (1, 1, 0) | half-way between an even circle and the gamut edge | Colour disc at fixed L |
+| A field at fixed H | (0, 1, 1) | half-way between the same colourfulness across L and the gamut edge | Saturation-lightness field at fixed H |
 | All three | (1, 1, 1) | half-way to the same colourfulness across hue and lightness, with moderate reach | Free picking in all three directions |
 
-For instance, if you are only adjusting the saturation of a single colour, set  C = 1 (chroma weight) and the others to 0. If you are only adjusting hue at fixed S and L, set the H = 1 (hue weight) and the others to 0. And, if you are adjusting lightness for a single hue, set L = 1 (lightness weight) and the others to 0. 
+For instance, if you are only adjusting the saturation of a single colour, set C = 1 (chroma weight) and the others to 0. If you are only adjusting hue at fixed S and L, set H = 1 (hue weight) and the others to 0. And, if you are adjusting lightness for a single hue, set L = 1 (lightness weight) and the others to 0. 
 
 # Implementations
 

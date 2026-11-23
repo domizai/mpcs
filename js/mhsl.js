@@ -675,6 +675,7 @@ export function parseSrgb(text) {
 
 const triple = (v) => (Array.isArray(v) ? v : [v.r, v.g, v.b]);
 const channels = ([r, g, b]) => ({ r, g, b });
+const WITH_KEYS = ['h', 's', 'l', 'weights'];
 
 // A colour is always exactly what its coordinates and weights describe. One made from RGB, sRGB, linear light or
 // a hex code keeps those exact values if the weights can reach it; if not, it is moved to the most colourful
@@ -728,8 +729,14 @@ class Color {
    *  same hue and lightness. */
   get reachable() { return this.#reachable; }
 
-  /** A new colour with some coordinates changed, e.g. color.with({ l: 30 }). Same weights. */
-  with(changes) { return new Color({ hsl: { ...this.value, ...changes } }, this.#weights); }
+  /** A new colour with some coordinates (or the weights) changed, e.g. color.with({ l: 30 }); the rest stay as
+   *  they are. New weights keep the coordinates, so the colour changes; reweight() keeps the colour instead. */
+  with(changes = {}) {
+    const unknown = Object.keys(changes).filter((key) => !WITH_KEYS.includes(key));
+    if (unknown.length) throw new Error(`with() takes h, s, l and weights, not ${unknown.join(', ')}`);
+    const { weights, ...hsl } = changes;
+    return new Color({ hsl: { ...this.value, ...hsl } }, weights === undefined ? this.#weights : checkWeights(weights));
+  }
 
   /** The same colour, expressed under other weights (its s changes, h and l stay). If the weights can't reach
    *  it, the most colourful reachable colour at the same hue and lightness, with `reachable` false. */

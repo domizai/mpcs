@@ -18,7 +18,9 @@ col.linear   # (0.038, 0.215, 0.383)
 col.alch     # Alch(l=…, c=…, h=…), the aLCh26 coordinates
 
 col = col.replace(l=30) # change coordinates
-col = col.reweight((1, 1, 0)) # the same colour, under other weights
+# under other weights: the same colour if they reach it, otherwise the
+# most colourful one they reach at its hue and lightness (reachable is False)
+col = col.reweight((1, 1, 0))
 
 # supported input formats
 col = mhsl.color("#0000ff")
@@ -64,7 +66,7 @@ color.hex        # '#rrggbb', also what str(color) gives
 color.alch       # Alch(l, c, h): aLCh26 lightness, colourfulness and hue
 color.reachable  # False if the input lay beyond what the weights reach
 
-color.replace(h=None, s=None, l=None, weights=None)   # a new colour with some coordinates changed
+color.replace(h=None, s=None, l=None, weights=None)   # a new colour with some coordinates (or the weights) changed
 color.reweight(weights)                                # the same colour, expressed under other weights
 ```
 
