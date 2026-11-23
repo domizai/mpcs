@@ -2,6 +2,8 @@
 
 [mhsl.glsl](./mhsl.glsl) is the mHSL colour space (modulated HSL) and its base space aLCh26 (appearance LCh) for shaders in GLSL (OpenGL Shading Language). It is written for GLSL ES 3.00 (WebGL2) and desktop GLSL 1.30 and later. It needs `highp` floats. On Shadertoy, paste it into the Common tab. What the two spaces are is in the [main README](../README.md) and in [colour-space.md](../colour-space.md). The ranges of h, s and l and the meaning of the weights are in [Coordinates and weights](../README.md#coordinates-and-weights).
 
+Try it on [Shadertoy](https://www.shadertoy.com/view/fffcW2).
+
 ```glsl
 vec3 hsl = vec3(uv.x * 360.0, uv.y, 60.0);           // h, s, l
 vec3 srgb = mhslToSrgb(hsl);                         // weights (hue, chroma, lightness) default to (0, 1, 0)

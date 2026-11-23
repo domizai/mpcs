@@ -70,7 +70,25 @@ color.replace(h=None, s=None, l=None, weights=None)   # a new colour with some c
 color.reweight(weights)                                # the same colour, expressed under other weights
 ```
 
-`replace(weights=…)` keeps the coordinates, so the colour changes. `reweight(…)` keeps the colour, so s changes, while h and l stay the same. If the new weights can't reach the colour, it moves (see [Reach](#reach)).
+
+# Changing the weights
+
+There are two ways to change a colour's weights, and they keep different things. `replace(weights=…)` keeps the coordinates, so the colour changes. `reweight(…)` keeps the colour, so s changes, while h and l stay the same:
+
+```python
+col = mhsl.color(h=238, s=0.5, l=50)    # default weights (0, 1, 0)
+col.hex      # '#5a7c91'
+
+a = col.replace(weights=(1, 0, 0))      # keep the coordinates
+a.value      # Hsl(h=238.0, s=0.5, l=50.0)
+a.hex        # '#617b8b', another colour
+
+b = col.reweight((1, 0, 0))             # keep the colour
+b.value      # Hsl(h=238.0, s=0.611, l=50.0)
+b.hex        # '#5a7c91', the same colour
+```
+
+Use `replace(weights=…)` when the weights are a setting, as in a picker: the sliders stay where they are and the colour follows the new weights. Use `reweight()` when the colour is given, for example as a hex code, and you want its coordinates under other weights. `reweight()` keeps the colour only if the new weights reach it; if not, the colour moves (see [Reach](#reach)).
 
 
 # Reach

@@ -19,8 +19,8 @@ col.alch;    // { l: 39.57, c: 30.92, h: 235.07 }, the aLCh26 coordinates
 // change lightness
 col = col.with({ l: 30 });
 
-// under other weights: the same colour if they reach it, otherwise the
-// most colourful one they reach at its hue and lightness (reachable is false)
+// the same colour if the new weights reach it (reachable is true),
+// otherwise the most colourful one they reach at its hue and lightness
 col = col.reweight([1, 1, 0]);
 
 // Supported input formats
@@ -97,9 +97,27 @@ color.with(changes: Partial<Hsl> & { weights?: Weights }): Color
 color.reweight(weights: Weights): Color
 ```
 
-`with({ weights })` keeps the coordinates, so the colour changes. `reweight(…)` keeps the colour, so s changes, while h and l stay the same. If the new weights can't reach the colour, it moves (see [Reach](#reach)). Any other key than `h`, `s`, `l` and `weights` in `with()` throws an error.
+Any other key than `h`, `s`, `l` and `weights` in `with()` throws an error.
 
-To keep the coordinates and change the weights, make a new colour: `mhsl(color.value, weights)`.
+
+# Changing the weights
+
+There are two ways to change a colour's weights, and they keep different things. `with({ weights })` keeps the coordinates, so the colour changes. `reweight(…)` keeps the colour, so s changes, while h and l stay the same:
+
+```js
+const col = mhsl({ h: 238, s: 0.5, l: 50 });   // default weights [0, 1, 0]
+col.hex;     // '#5a7c91'
+
+const a = col.with({ weights: [1, 0, 0] });    // keep the coordinates
+a.value;     // { h: 238, s: 0.5, l: 50 }
+a.hex;       // '#617b8b', another colour
+
+const b = col.reweight([1, 0, 0]);             // keep the colour
+b.value;     // { h: 238, s: 0.611, l: 50 }
+b.hex;       // '#5a7c91', the same colour
+```
+
+Use `with({ weights })` when the weights are a setting, as in a picker: the sliders stay where they are and the colour follows the new weights. Use `reweight()` when the colour is given, for example as a hex code, and you want its coordinates under other weights. `reweight()` keeps the colour only if the new weights reach it; if not, the colour moves (see [Reach](#reach)).
 
 
 # Reach
