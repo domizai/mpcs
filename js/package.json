@@ -2,6 +2,12 @@
   "name": "mhsl",
   "version": "0.1.0",
   "description": "mHSL, an HSL-like colour space for colour pickers with adjustable evenness, and its base space aLCh26",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/domizai/mpcs.git",
+    "directory": "js"
+  },
   "type": "module",
   "private": true,
   "main": "mhsl.js",

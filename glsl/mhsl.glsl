@@ -1,6 +1,11 @@
 // mHSL 0.1.0
-// An HSL-like colour space for colour pickers, with weights that set what saturation is kept even across,
-// and its device-independent base space aLCh26.
+//
+// mHSL (modulated HSL) is a perceptual colour space. Other perceptual colour spaces decide for you whether
+// colours stay inside the screen's gamut or stay equally colourful. mHSL lets you choose, with three
+// additional weights for hue, chroma and lightness.
+//
+// https://github.com/domizai/mpcs
+// License: MIT
 //
 // GLSL ES 3.00 (WebGL2), also GLSL 1.30 and later on the desktop. Paste it after #version and the
 // precision line; it needs highp floats. On Shadertoy, paste it into the Common tab.

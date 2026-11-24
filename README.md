@@ -1,4 +1,4 @@
-# Modulated Perceptual Color Space
+# Modulated Perceptual Colour Space
 
 This is a research project on colour spaces for colour pickers that follow perception. It defines two colour spaces:
 
