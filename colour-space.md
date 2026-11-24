@@ -202,7 +202,7 @@ The gamut edge c_max over hue and lightness: how colourful sRGB can get. It is l
 
 ### Hue spacing
 
-Four ways of spacing H around the circle were compared. Each is favoured by one measure, by construction:
+The spacing only decides how H is numbered: how far apart equal H steps lie around the circle. Which colours share a hue is set by the OKLab angle under every spacing (see [Hue](#hue)). Four ways of spacing H were compared. Each is favoured by one measure, by construction:
 
 | Spacing | Munsell hue steps, CV | Unique hues off from ¼ steps | Hue circle at L = 0.6, CV of steps in CAM16-UCS |
 |---|---|---|---|
@@ -211,7 +211,7 @@ Four ways of spacing H around the circle were compared. Each is favoured by one 
 | **Munsell hue (used)** | **0.15** | 11°–40° | 0.39 |
 | equal CAM16 angle | 0.43 | 8°–27° | 0.013 |
 
-Munsell hue was chosen because its steps come from direct judgements of equal hue differences, and because L is spaced like L*, which also comes from Munsell. The price: equal H steps differ in colour difference.
+Munsell hue was chosen because its steps come from direct judgements of equal hue differences, and because L is spaced like L*, which also comes from Munsell. The price: equal H steps differ in colour difference, so along a hue slider some stretches of the circle change visibly faster than others. Equal OKLab angle would be even in colour difference, but would give some hue regions more of the circle than others. The two measures stand for two meanings of even hue steps; mHSL follows how the hue itself looks.
 
 ![Hue strips for the four hue spacings](assets/design-hue-spacing.png)
 

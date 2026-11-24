@@ -9,6 +9,8 @@ The full definition, with every formula and constant, is in [colour-space.md](co
 
 # Motivation
 
+Colour pickers make you choose between two flaws. HSL is always in gamut but ignores perception: yellow and blue at the same L differ widely in lightness, and its hue steps are uneven. Perceptual spaces get lightness and hue right, but make a trade-off for you. CIE LCh (CIELAB, the CIE's 1976 colour space, in lightness, chroma and hue) and OKLCh (OKLab in lightness, chroma and hue) keep colourfulness even, but many of their coordinates lie outside sRGB and have to be clipped or mapped back. HSLuv and Okhsl stay in gamut by putting S = 1 at the gamut edge, and since that edge is lopsided, the same S means very different colourfulness from hue to hue. mHSL lets you make that trade-off yourself.
+
 Hue and lightness can follow perception inside any gamut. Saturation can't. A gamut's edge is irregular, so saturation either fills the gamut or means the same colourfulness everywhere, never both. mHSL makes this a choice: **three weights (H, C, L)** decide whether saturation stays even across hue, even across lightness, or reaches the whole gamut. mHSL offers:
 
 - **Perceptual lightness.** L steps like CIE L*, and colours at the same L have the same CAM16 lightness.
@@ -57,6 +59,8 @@ The weights are a triple (H, C, L): hue, chroma, lightness. Each is in [0, 1]. O
 | A disc at fixed L | (1, 1, 0) | half-way between an even circle and the gamut edge | Colour disc at fixed L |
 | A field at fixed H | (0, 1, 1) | half-way between the same colourfulness across L and the gamut edge | Saturation-lightness field at fixed H |
 | All three | (1, 1, 1) | half-way to the same colourfulness across hue and lightness, with moderate reach | Free picking in all three directions |
+
+In practice, (1, 0, 0) suits colours that should carry equal weight, such as chart categories or tags; (0, 0, 1) suits tints and shades of one colour, which then don't get duller or louder; (0, 1, 0) suits picking freely, up to the most vivid colours the screen can show.
 
 For instance, if you are only adjusting the saturation of a single colour, set C = 1 (chroma weight) and the others to 0. If you are only adjusting hue at fixed S and L, set H = 1 (hue weight) and the others to 0. And, if you are adjusting lightness for a single hue, set L = 1 (lightness weight) and the others to 0. 
 
