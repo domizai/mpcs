@@ -1,6 +1,6 @@
 # aLCh26 and mHSL
 
-This document defines aLCh26 (appearance LCh, version 2026; LCh: lightness, chroma, hue) and mHSL (modulated HSL; HSL: hue, saturation, lightness) precisely: how they are built, how to convert to and from sRGB (the standard RGB colour space of most displays; RGB: red, green, blue), and why each part is the way it is. What the two spaces are for and how to choose the weights is in the [README](README.md); how mHSL compares with other picker spaces is in [comparison.md](comparison.md).
+This document defines aLCh26 (appearance LCh, version 2026) and mHSL (modulated HSL): how they are built, how to convert to and from sRGB, and why each part is the way it is. What the two spaces are for and how to choose the weights is in the [README](README.md). How mHSL compares with other picker spaces is in [comparison.md](comparison.md).
 
 - [aLCh26](#alch26)
   - [Lightness ℓ](#lightness-ℓ)
@@ -22,7 +22,7 @@ aLCh26 is CAM16 (Li et al. 2017) at one reference viewing condition, with the hu
 
 | Viewing condition | Value |
 |---|---|
-| White | D65 (the standard daylight illuminant of the CIE, the International Commission on Illumination), 100 cd/m² (candela per square metre) |
+| White | D65 |
 | Adapting luminance L_A | 20 cd/m² |
 | Background Y_b | 20 |
 | Surround | average |
@@ -32,7 +32,7 @@ With complete adaptation, greys of the display have colourfulness exactly 0, and
 
 ### Lightness ℓ
 
-ℓ is CAM16 lightness J. aLCh26 deliberately makes no correction for the Helmholtz–Kohlrausch effect, the extra lightness that saturated colours appear to have compared with a grey of the same luminance. A correction was built and tested, and on a display it made things worse; why it was dropped, and why the data behind it weren't used, is in [Design decisions](#no-helmholtzkohlrausch-correction).
+ℓ is CAM16 lightness J. aLCh26 deliberately makes no correction for the Helmholtz–Kohlrausch effect, the extra lightness that saturated colours appear to have, compared with a grey of the same luminance. A correction was built and tested, and on a display it made things worse. Why it was dropped, and why the data behind it weren't used are in [Design decisions](#no-helmholtzkohlrausch-correction).
 
 ### Colourfulness c and hue θ
 
@@ -41,9 +41,11 @@ With complete adaptation, greys of the display have colourfulness exactly 0, and
 
 ### The inverse
 
-From (ℓ, c, θ) back to XYZ, J = ℓ and M = c, and one quantity is found numerically: the **CAM16 hue h** such that the colour (J, M, h) has OKLab hue θ. Newton's method on h, with a numerical derivative and steps limited to 60°, to a tolerance of 10⁻⁷ degrees. Then CAM16's inverse gives XYZ. A grey (c = 0) needs no search.
+From (ℓ, c, θ) back to XYZ, J = ℓ and M = c, and one quantity is found numerically: the **CAM16 hue h** such that the colour (J, M, h) has OKLab hue θ. It is found by the secant method on h: each step inverts CAM16 once and takes the slope of OKLab hue against CAM16 hue from the step before, with steps limited to 60°. The libraries start from a table of the offset between the two hues and its slope, made at J 50 and M 30, which lands within about 2°, and stop at 10⁻¹⁰ degrees, usually after four or five inversions. The shader starts from the neighbouring pixel's solution and stops at 0.001°, less closely for weak colours, where single precision can't resolve the hue. Then CAM16's inverse gives XYZ. A grey (c = 0) needs no search.
 
 ## mHSL
+
+In this document H, S and L are each in [0, 1], which keeps the formulas simple. The implementations, and the [README](README.md#coordinates-and-weights), use h = 360 H in degrees, s = S and l = 100 L.
 
 mHSL maps H to θ and L to ℓ, the same at every weight setting. S scales colourfulness from grey (S = 0) to a surface c₁(θ, ℓ) at S = 1, which comes from the sRGB gamut and is shaped by the weights. So S is saturation in the HSL sense: a share of what the space reaches at that hue and lightness, not colourfulness relative to brightness.
 
@@ -73,7 +75,7 @@ c = S \cdot c_1(\theta, \ell), \qquad S \in [0, 1]
 
 c₁ starts from the edge of the sRGB gamut and is lowered by two operations. The weights set their strengths.
 
-**The gamut edge.** c_max(θ, ℓ) is the largest colourfulness at hue θ and lightness ℓ that is still inside sRGB. It is precomputed by bisection on a table: θ in 0.25° steps, and ℓ in steps of 0.1 below 20, 0.5 from 20 to 90, and 0.05 above 90 (1440 × 541 cells). A colour counts as inside sRGB if every linear channel is at least −0.001 times its brightest channel and at most 1.001. This tolerance lets S = 1 reach the edge colours such as pure blue ([why](#viewing-condition-and-gamut-edge)).
+**The gamut edge.** c_max(θ, ℓ) is the largest colourfulness at hue θ and lightness ℓ that is still inside sRGB. It is precomputed by bisection on a table: θ in 0.25° steps, and ℓ in steps of 0.1 below 20, 0.5 from 20 to 90, and 0.05 above 90 (1440 × 541 cells). A colour counts as inside sRGB if every linear channel is at least −0.001 times its brightest channel and at most 1.001. This tolerance lets S = 1 reach the edge colours such as pure blue (see [Viewing condition and gamut edge](#viewing-condition-and-gamut-edge)).
 
 **Evenness across hue,** strength s_θ. c₁ may change around the circle by at most k_θ in log colourfulness per degree. It is computed as a soft lower envelope over all hues θ′ at the same lightness:
 
@@ -81,7 +83,7 @@ c₁ starts from the edge of the sRGB gamut and is lowered by two operations. Th
 \log c_\theta(\theta, \ell) = \operatorname{softmin}_{\theta'} \left[ \log c_{max}(\theta', \ell) + k_\theta\, |\theta - \theta'| \right], \qquad k_\theta = K\,\frac{1 - s_\theta}{s_\theta}
 ```
 
-and then never above the gamut: log c_θ ≤ log c_max. At s_θ = 0, k_θ is infinite and c_θ is the gamut edge, so every hue reaches as far as sRGB allows. At s_θ = 1, k_θ = 0 and c_θ is flat around the circle, at the level of the least colourful hue at that lightness. K = 0.004 per degree ([calibration](#saturation-controls)).
+and then never above the gamut: log c_θ ≤ log c_max. At s_θ = 0, k_θ is infinite and c_θ is the gamut edge, so every hue reaches as far as sRGB allows. At s_θ = 1, k_θ = 0 and c_θ is flat around the circle, at the level of the least colourful hue at that lightness. K = 0.004 per degree (see [Saturation controls](#saturation-controls)).
 
 **Evenness across lightness,** strength s_ℓ, for each hue. Within ℓ 25–75, let P_top(θ) and P*(θ) be the largest and smallest of c_θ(θ, ℓ) at that hue. c₁ is capped at a level P(θ) between them:
 
@@ -107,7 +109,19 @@ s_\theta = \frac{w_H}{\max(w_H + w_C,\ w_L)}, \qquad s_\ell = \frac{w_L}{\max(w_
 
 When the other evenness weight is at most ½, this is the plain trade w_H / (w_H + w_C). The max keeps both strengths continuous over the whole [triangle of weights](#saturation-controls).
 
-A colour that the current weights can't reach converts to S = 1, the most colourful reachable colour at its hue and lightness.
+A colour that the current weights can't reach converts to S = 1, the most colourful reachable colour at its hue and lightness. A colour counts as reachable up to S = 1.01: the gamut's narrow peaks at the primaries come out a little above S = 1, because c₁ is interpolated from its table, and they stay reachable.
+
+How much of sRGB the settings named in [Choosing the weights](README.md#choosing-the-weights) reach, measured on sRGB in 64 steps per channel (262'144 colours) with that tolerance:
+
+| Weights | Share of sRGB reached |
+|---|---|
+| (0, 1, 0) | 100 % |
+| (0, 1, 1) | 51 % |
+| (1, 1, 0) | 35 % |
+| (1, 1, 1) | 26 % |
+| (0, 0, 1) | 24 % |
+| (1, 0, 0) | 20 % |
+| (1, 0, 1) | 11 %, mostly greys, pastels and muted colours |
 
 **What the weights change.** mHSL is a cylinder mapped into aLCh26. H and L map to θ and ℓ the same way under every weight setting; only the radial part depends on the weights, through c₁. So the weights decide where the cylinder's wall, S = 1, lies inside the sRGB solid: on its surface at (0, 1, 0), evened out around the hue circle at (1, 0, 0), levelled across lightness at (0, 0, 1). Between the wall and the surface lie the colours those weights can't reach.
 

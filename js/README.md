@@ -122,7 +122,7 @@ Use `with({ weights })` when the weights are a setting, as in a picker: the slid
 
 # Reach
 
-The weights trade evenness for reach: the more even saturation is kept, the less of sRGB lies within s ≤ 1. At the default [0, 1, 0] every sRGB colour is reachable; at [1, 0, 1], only about 11 % are, mostly greys, pastels and muted colours.
+The weights trade evenness for reach: at the default [0, 1, 0] every sRGB colour is reachable, under other weights fewer. How much each setting reaches, and why, is in [Reach](../README.md#reach) in the main README.
 
 A colour is always what its coordinates and weights describe. If the weights can't reach the input, the colour moves to s = 1 at the same hue and lightness, the most colourful colour these weights allow there, and `reachable` is `false`:
 
