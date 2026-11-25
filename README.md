@@ -8,9 +8,16 @@ This is a research project on colour spaces for colour pickers that follow perce
 
 The full definition, with every formula and constant is in [colour-space.md](colour-space.md). How mHSL compares with HSL, HSLuv, Okhsl and HCT is in [comparison.md](comparison.md).
 
+- [Motivation](#motivation)
+- [Coordinates and weights](#coordinates-and-weights)
+- [Why weights](#why-weights)
+- [Choosing the weights](#choosing-the-weights)
+- [Reach](#reach)
+- [Implementations](#implementations)
+
 # Motivation
 
-Colour pickers make you choose between two flaws. HSL is always in gamut but ignores perception: yellow and blue at the same L differ widely in lightness, and its hue steps are uneven. Perceptual spaces get lightness and hue right, but make a trade-off for you. CIE LCh and OKLCh keep colourfulness even, but many of their coordinates lie outside sRGB and have to be clipped or mapped back. HSLuv and Okhsl stay in gamut by putting S = 1 at the gamut edge, and since that edge is lopsided, the same S means very different colourfulness from hue to hue. mHSL lets you make that trade-off yourself.
+Colour pickers make you choose between two flaws. HSL is always in gamut but ignores perception: yellow and blue at the same L differ widely in lightness, and its hue steps are uneven. Perceptual spaces get lightness and hue right, but make a trade-off for you. CIE LCh and OKLCh keep colourfulness even, but many of their coordinates lie outside sRGB and have to be clipped or mapped back. HSLuv and Okhsl stay in gamut by putting S = 1 at the gamut edge, and since that edge is lopsided, the same S means very different colourfulness from hue to hue. mHSL lets you make that trade-off yourself. No earlier colour space makes this adjustable.
 
 Hue and lightness can follow perception inside any gamut. Saturation can't. A gamut's edge is irregular, so saturation either fills the gamut or means the same colourfulness everywhere, never both. mHSL makes this a choice: **three weights (H, C, L)** decide whether saturation stays even across hue, even across lightness, or reaches the whole gamut. mHSL offers:
 
@@ -28,7 +35,7 @@ Hue and lightness can follow perception inside any gamut. Saturation can't. A ga
 | h | 0–360 | hue in degrees, spaced by the Munsell hue circle; 0 is Munsell 5R, 90 is 10Y, 180 is 5BG |
 | s | 0–1 | saturation: 0 is grey, 1 is the most colourful colour these weights allow at that hue and lightness |
 | l | 0–100 | lightness: the CIE L* of the grey with the same CAM16 lightness |
-| weights | three values, each 0–1 | (hue, chroma, lightness), see [Choosing the weights](#choosing-the-weights) |
+| weights | three values, each 0–1 | hue, chroma, lightness (see [Choosing the weights](#choosing-the-weights)) |
 
 Out-of-range s and l are clamped, and h wraps around.
 

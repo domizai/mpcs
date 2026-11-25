@@ -1,6 +1,6 @@
 # mHSL compared with HSL, HSLuv, Okhsl and HCT
 
-How mHSL (modulated HSL, built on the base space aLCh26, appearance LCh) compares with classic HSL (hue, saturation, lightness), which most tools offer, and with three perceptual picker spaces: [HSLuv](https://www.hsluv.org/), [Okhsl](https://bottosson.github.io/posts/colorpicker/) and [HCT](https://github.com/material-foundation/material-color-utilities) (hue, chroma, tone), the colour space of Google's Material Design. How mHSL works is in [colour-space.md](colour-space.md).
+How mHSL (modulated HSL, built on the base space aLCh26, appearance LCh) compares with classic HSL and with three perceptual picker spaces: [HSLuv](https://www.hsluv.org/), [Okhsl](https://bottosson.github.io/posts/colorpicker/) and [HCT](https://github.com/material-foundation/material-color-utilities) (Google's Material Design colour space). How mHSL works is in [colour-space.md](colour-space.md).
 
 - [Overview](#overview)
 - [How they are compared](#how-they-are-compared)
@@ -14,12 +14,11 @@ How mHSL (modulated HSL, built on the base space aLCh26, appearance LCh) compare
 - [Saturation ramps](#saturation-ramps)
 - [Measures](#measures)
 - [Summary](#summary)
-- [Related work](#related-work)
 - [References](#references)
 
 ## Overview
 
-HSLuv, Okhsl and mHSL give an HSL-like interface with perceptually meaningful lightness and saturation limited to the gamut of sRGB (the standard RGB colour space of most displays; RGB: red, green, blue). HCT gives hue, chroma and tone instead, with no saturation, so here it's given one in the way HSLuv has it. They differ in where hue and saturation come from, and how much work the gamut boundary takes. They build on CIELUV (the CIE 1976 L*u*v* colour space; CIE: the International Commission on Illumination), OKLab (Björn Ottosson's perceptual colour space) and CAM16 (colour appearance model 2016):
+HSLuv, Okhsl and mHSL give an HSL-like interface with perceptually meaningful lightness and saturation limited to the gamut of sRGB. HCT gives hue, chroma and tone instead, with no saturation, so here it's given one in the way HSLuv has it. They differ in where hue and saturation come from, and how much work the gamut boundary takes. They build on CIELUV (CIE 1976 L*u*v*), OKLab (Björn Ottosson's perceptual colour space) and CAM16 (colour appearance model 2016):
 
 | | HSL | HSLuv | Okhsl | HCT | mHSL |
 |---|---|---|---|---|---|
@@ -29,6 +28,16 @@ HSLuv, Okhsl and mHSL give an HSL-like interface with perceptually meaningful li
 | Saturation | share of the channel range at that lightness | CIELUV chroma as a share of the gamut's maximum | OKLab chroma, mapped through fitted functions to look even | none (absolute chroma); here as a share of the gamut's maximum | CAM16 colourfulness as a share of a surface set by the weights, from the gamut edge to fully even |
 | Gamut boundary | built in | ray against six lines per lightness | fitted functions | searched numerically | precomputed table |
 | Greys | exact | exact | exact | slightly chromatic (incomplete adaptation) | exact (complete adaptation) |
+
+The trade-off behind mHSL's weights is well known. The colour spaces before it each settle it in one fixed way:
+
+- **HSLuv and HPLuv** are its two ends, as two separate spaces on CIELUV. HSLuv stretches chroma so that S = 1 is the gamut edge at every hue and lightness, like mHSL at (0, 1, 0). HPLuv (HSLuv's pastel variant) takes "as many colors as it can from CIELUV LCh without distorting the chroma": at each lightness, S = 1 is the largest circle that fits inside the gamut, so all hues are equally colourful and only pastels are reached, close to mHSL at (1, 0, 0).
+
+- **Okhsl** builds one compromise into its saturation. Chroma runs through three points: from a slope that is nearly the same for every hue at S = 0, through a smoothed level at S = 0.8, to the gamut edge at S = 1. Low saturations are fairly even across hue, high ones reach the edge, and the balance is fixed.
+
+- **HCT, OKLCh (OKLab in lightness, chroma and hue) and CIE LCh** use absolute chroma: the same number means the same colourfulness everywhere, but many coordinates lie outside sRGB and have to be reduced to fit.
+
+What mHSL adds is the choice itself: S = 1 can lie anywhere between the gamut edge and evenness, and evenness across hue and across lightness are set separately. As far as we know, no earlier colour space makes this adjustable. That is the result of a search of the web, the documentation of these spaces and patent summaries in November 2026; the colour-science journals and patent claims were not searched systematically.
 
 ## How they are compared
 
@@ -205,22 +214,9 @@ Where it does worse:
 - **Computation:** a numerical inverse and a 1440 × 541 table, against closed forms for HSL and HSLuv.
 - **One viewing condition, one gamut:** aLCh26 is defined for D65 (the CIE's standard daylight illuminant) at one reference condition, mHSL for sRGB only.
 
-## Related work
-
-The trade-off behind the weights is well known. The colour spaces before mHSL each settle it in one fixed way.
-
-- **HSLuv and HPLuv** are its two ends, as two separate spaces on CIELUV. HSLuv stretches chroma so that S = 1 is the gamut edge at every hue and lightness, like mHSL at (0, 1, 0). HPLuv (HSLuv's pastel variant) takes "as many colors as it can from CIELUV LCh without distorting the chroma": at each lightness, S = 1 is the largest circle that fits inside the gamut, so all hues are equally colourful and only pastels are reached, close to mHSL at (1, 0, 0).
-
-- **Okhsl** builds one compromise into its saturation. Chroma runs through three points: from a slope that is nearly the same for every hue at S = 0, through a smoothed level at S = 0.8, to the gamut edge at S = 1. Low saturations are fairly even across hue, high ones reach the edge, and the balance is fixed.
-
-- **HCT, OKLCh (OKLab in lightness, chroma and hue) and CIE LCh** use absolute chroma: the same number means the same colourfulness everywhere, but many coordinates lie outside sRGB and have to be reduced to fit.
-
-What mHSL adds is the choice itself: S = 1 can lie anywhere between the gamut edge and evenness, and evenness across hue and across lightness are set separately. No earlier colour space makes this adjustable.
-
 ## References
 
 - **HSLuv and HPLuv:** [hsluv.org](https://www.hsluv.org/math/), and the [comparison](https://www.hsluv.org/comparison/) that describes HPLuv.
 - **Okhsl:** Ottosson, B. (2021). [Okhsv and Okhsl](https://bottosson.github.io/posts/colorpicker/).
-- **Accessible Palette:** Wildbit, [Accessible Palette: stop using HSL for color systems](https://www.wildbit.com/blog/accessible-palette-stop-using-hsl-for-color-systems.html).
 - **HCT:** [Material Color Utilities](https://github.com/material-foundation/material-color-utilities), as implemented in [ColorAide](https://github.com/facelessuser/coloraide).
 - **Human data:** see the [references in colour-space.md](colour-space.md#references).
