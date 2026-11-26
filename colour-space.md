@@ -10,6 +10,7 @@ This document defines aLCh26 (appearance LCh, version 2026) and mHSL (modulated 
   - [The hue axis](#the-hue-axis)
   - [The lightness axis](#the-lightness-axis)
   - [Saturation and the weights](#saturation-and-the-weights)
+  - [Reach](#reach)
 - [mHSL to sRGB](#mhsl-to-srgb)
 - [sRGB to mHSL](#srgb-to-mhsl)
 - [Design decisions](#design-decisions)
@@ -67,7 +68,10 @@ So L = 0 is black, L = 1 is white, and [equal L steps are equal L* steps for gre
 
 ### Saturation and the weights
 
-**What the weights change.** mHSL is a cylinder mapped into aLCh26. H and L map to θ and ℓ the same way under every weight setting; only the radial part depends on the weights, through c₁. So the weights decide where the cylinder's wall, S = 1, lies inside the sRGB solid: on its surface at (0, 1, 0), evened out around the hue circle at (1, 0, 0), levelled across lightness at (0, 0, 1). Between the wall and the surface lie the colours those weights can't reach.
+**What the weights change.** mHSL is a cylinder mapped into aLCh26. H and L map to θ and ℓ the same way under every weight setting. Only the radial part depends on the weights, through c₁. So the weights decide where the cylinder's wall, S = 1, lies inside the sRGB solid. On its surface at (0, 1, 0), evened out around the hue circle at (1, 0, 0), levelled across lightness at (0, 0, 1). Between the wall and the surface lie the colours those weights can't reach.
+
+The weights never touch hue or lightness. Those stay perceptual at every setting. The weights only decide where the 100 % mark of S sits, so the S slider never changes hue or lightness, and the price of evenness is reach.
+
 
 ![The S = 1 surface for the three corner weights, in mHSL and in aLCh26](assets/design-weight-solids.png)
 
@@ -117,7 +121,7 @@ When the other evenness weight is at most ½, this is the plain trade w_H / (w_H
 
 A colour that the current weights can't reach converts to S = 1, the most colourful reachable colour at its hue and lightness. A colour counts as reachable up to S = 1.01: the gamut's narrow peaks at the primaries come out a little above S = 1, because c₁ is interpolated from its table, and they stay reachable.
 
-How much of sRGB the settings (see [Choosing the weights](README.md#choosing-the-weights)) reach, measured on sRGB in 64 steps per channel (262'144 colours) with that tolerance:
+How much of sRGB the settings reach, measured on sRGB in 64 steps per channel (262'144 colours) with that tolerance:
 
 | Weights | Share of sRGB reached |
 |---|---|
