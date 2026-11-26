@@ -13,6 +13,8 @@
 //   l  lightness [0, 100]: the CIE L* of the grey with the same CAM16 lightness
 // Weights [h, c, l] (hue, chroma, lightness), each 0–1, default [0, 1, 0]. The hue weight keeps s comparable as
 // h moves, the lightness weight as l moves, the chroma weight keeps the range of s.
+// Gamut: the RGB gamut whose edge s refers to, sRGB by default; others come as modules (e.g. mhsl-p3.js) and go
+// in the options: mhsl(hsl, weights, { gamut: p3 }).
 //
 // aLCh26: lightness l (CAM16 J), colourfulness c (CAM16 M), hue h (OKLab hue angle), at D65, 100 cd/m²,
 // adapting luminance 20 cd/m², background 20, average surround, complete adaptation.
@@ -33,7 +35,6 @@ const RGB_TO_XYZ = [
   [0.2126, 0.7152, 0.0722],
   [0.0193, 0.1192, 0.9505],
 ];
-const XYZ_TO_RGB = invert3(RGB_TO_XYZ); // exact inverse, so round trips are exact
 
 function invert3(m) {
   const [[a, b, c], [d, e, f], [g, h, i]] = m;
@@ -62,6 +63,10 @@ export function encode(c) {
   c = clamp(c, 0, 1);
   return c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055;
 }
+
+// encode without clamping, the exact inverse of decode on every number (negative channels take the linear segment,
+// as in decode), for channels that may lie outside a gamut
+const encodeSigned = (c) => (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055);
 
 // --- aLCh26: CAM16 lightness and colourfulness, OKLab hue -------------------
 
@@ -255,11 +260,12 @@ export function alchToXyz({ l, c, h }) {
   return [XYZ[0], XYZ[1], XYZ[2]];
 }
 
-const [[R00, R01, R02], [R10, R11, R12], [R20, R21, R22]] = RGB_TO_XYZ;
-const [[X00, X01, X02], [X10, X11, X12], [X20, X21, X22]] = XYZ_TO_RGB;
+// The matrices of the gamut in use, linear RGB to XYZ (R) and back (X), set by use() (see Gamuts below).
+let R00 = 0, R01 = 0, R02 = 0, R10 = 0, R11 = 0, R12 = 0, R20 = 0, R21 = 0, R22 = 0;
+let X00 = 0, X01 = 0, X02 = 0, X10 = 0, X11 = 0, X12 = 0, X20 = 0, X21 = 0, X22 = 0;
 const LIN = new Float64Array(3);        // result of linearOf
 
-// aLCh26 (l, c, h) into linear-light sRGB, unclipped; the hue solve starts at hJ0 if given.
+// aLCh26 (l, c, h) into linear-light RGB of the gamut in use, unclipped; the hue solve starts at hJ0 if given.
 function linearOf(l, c, h, hJ0 = NaN, slope0 = 1) {
   xyzOf(l, c, h, hJ0, slope0);
   const [x, y, z] = XYZ;
@@ -270,11 +276,13 @@ function linearOf(l, c, h, hJ0 = NaN, slope0 = 1) {
 
 /** Linear-light sRGB [r, g, b] to aLCh26. */
 export function alchFromLinear([r, g, b]) {
+  use(srgb);
   return alchFromXyz([R00 * r + R01 * g + R02 * b, R10 * r + R11 * g + R12 * b, R20 * r + R21 * g + R22 * b]);
 }
 
 /** aLCh26 to linear-light sRGB, unclipped: values outside 0–1 lie outside sRGB. */
 export function alchToLinear({ l, c, h }) {
+  use(srgb);
   linearOf(l, c, h);
   return [LIN[0], LIN[1], LIN[2]];
 }
@@ -325,18 +333,62 @@ const ellOfL = (L) => {                // L* every 0.05, so the step is found di
 };
 const lOfEll = (ell) => interp(ell, ELL_GREY, LS);
 
-// --- the S = 1 surface ---------------------------------------------------------
+// --- gamuts ------------------------------------------------------------------
 
-const K = 0.004, TAU = 0.01, TOP_TAPER = 0.5, BAND = [25, 75];
-const NT = THETA_COUNT, NE = ELL.length;
+/** sRGB, the default gamut. Other gamuts come as modules of the same shape (e.g. mhsl-p3.js, made by
+ *  tools/build-gamut.py): a name (the CSS colour space), the linear RGB to XYZ matrix, and the gamut edge
+ *  c_max(θ, ℓ), stored as in mhsl-table.js. Every gamut uses the sRGB transfer curve. */
+export const srgb = Object.freeze({
+  name: 'srgb', rgbToXyz: RGB_TO_XYZ, thetaCount: THETA_COUNT, thetaStep: THETA_STEP, ell: ELL,
+  logMin: LOG_MIN, logMax: LOG_MAX, split: SPLIT, residuals: CMAX_RESIDUALS_B64,
+});
+
+const GAMUT_KEYS = ['name', 'rgbToXyz', 'thetaCount', 'thetaStep', 'ell', 'logMin', 'logMax', 'split', 'residuals'];
+
+// What a gamut needs at run time, made the first time it is used: its matrices, its decoded table, the surfaces
+// of the weights used with it, and scratch space.
+const RUNTIMES = new WeakMap();
+let G = null;                           // the runtime of the gamut in use
+
+function runtime(gamut = srgb) {
+  let g = RUNTIMES.get(gamut);
+  if (g) return g;
+  if (!gamut || typeof gamut !== 'object' || !GAMUT_KEYS.every((key) => key in gamut)) {
+    throw new Error('not a gamut: pass mhsl.srgb or a gamut module such as mhsl-p3.js');
+  }
+  const NT = gamut.thetaCount, NE = gamut.ell.length, half = NT >> 1;
+  const scratch = () => new Float64Array(NT + half);
+  g = {
+    gamut, NT, NE, ELL: gamut.ell, STEP: gamut.thetaStep, SPLIT: gamut.split,
+    toXyz: gamut.rgbToXyz, toRgb: invert3(gamut.rgbToXyz),   // exact inverse, so round trips are exact
+    LOGC: new Float64Array(NT * NE), HAS_COLOUR: new Uint8Array(NT * NE),
+    surfaces: new Map(), lastWeights: null, lastSurface: null,
+    EXT1: scratch(), EXT2: scratch(), FWD: scratch(), BWD: scratch(), PB: scratch(), QB: scratch(),
+    COLUMN: new Float64Array(NT), COLUMN_C1: new Float64Array(NT),
+  };
+  decodeTable(g);
+  RUNTIMES.set(gamut, g);
+  return g;
+}
+
+// Makes a gamut the one in use (sRGB if left out).
+function use(gamut = srgb) {
+  if (G !== null && G.gamut === gamut) return G;
+  const g = runtime(gamut);
+  if (g !== G) {
+    G = g;
+    [[R00, R01, R02], [R10, R11, R12], [R20, R21, R22]] = g.toXyz;
+    [[X00, X01, X02], [X10, X11, X12], [X20, X21, X22]] = g.toRgb;
+  }
+  return g;
+}
 
 // The gamut table, decoded lightness by lightness (column-major: index j·NT + i for lightness j, hue i), so that a
 // lightness column is contiguous. It is stored hue by hue, each 16-bit value q as its difference from left + above −
 // diagonal (previous lightness, previous hue), zigzag-coded in base-128 varints (see tools/build-table.py).
-const LOGC = new Float64Array(NT * NE);
-const HAS_COLOUR = new Uint8Array(NT * NE);
-{
-  const bin = atob(CMAX_RESIDUALS_B64);
+function decodeTable(g) {
+  const { NT, NE, LOGC, HAS_COLOUR } = g, { logMin, logMax } = g.gamut;
+  const bin = atob(g.gamut.residuals);
   const floor = Math.log(1e-6); // log colourfulness is floored here, as in the reference implementation
   const prev = new Int32Array(NE + 1);   // the previous hue's q, shifted by one: prev[j + 1] is lightness j
   let pos = 0;
@@ -355,10 +407,14 @@ const HAS_COLOUR = new Uint8Array(NT * NE);
       left = prev[j + 1] = q;
       const at = j * NT + i;
       HAS_COLOUR[at] = q !== 0 && j > 0 ? 1 : 0;   // ℓ = 0 is black
-      LOGC[at] = q === 0 || j === 0 ? floor : Math.max(floor, LOG_MIN + ((q - 1) / 65534) * (LOG_MAX - LOG_MIN));
+      LOGC[at] = q === 0 || j === 0 ? floor : Math.max(floor, logMin + ((q - 1) / 65534) * (logMax - logMin));
     }
   }
 }
+
+// --- the S = 1 surface ---------------------------------------------------------
+
+const K = 0.004, TAU = 0.01, TOP_TAPER = 0.5, BAND = [25, 75];
 
 // log(exp(a) + exp(b)). A term more than 40 below the other adds less than e⁻⁴⁰ ≈ 4·10⁻¹⁸ to it, below what a
 // double resolves, so it is left out without working out exp and log1p.
@@ -386,16 +442,12 @@ function windowLse(U, m, kappa, W, G, P, Q) {
   }
 }
 
-const HALF = NT >> 1;
-const EXT1 = new Float64Array(NT + HALF), EXT2 = new Float64Array(NT + HALF);
-const FWD = new Float64Array(NT + HALF), BWD = new Float64Array(NT + HALF);
-const PB = new Float64Array(NT + HALF), QB = new Float64Array(NT + HALF);
-
-// The soft lower envelope over hue at hue strength s, capped by the gamut, for lightness column j: into out (NT).
+// The soft lower envelope over hue at hue strength s, capped by the gamut g, for lightness column j: into out (NT).
 // The slope limit k = K (1 − s) / s per degree; at s = 1 there is none, every window covers the whole circle
 // once, and the envelope is one log-sum-exp.
-function envelopeColumn(j, s, out) {
-  const col = j * NT, h = HALF;
+function envelopeColumn(g, j, s, out) {
+  const { NT, LOGC, EXT1, EXT2, FWD, BWD, PB, QB } = g;
+  const col = j * NT, h = NT >> 1;
   if (s >= 1) {
     let top = -Infinity;
     for (let i = 0; i < NT; i++) top = Math.max(top, -LOGC[col + i] / TAU);
@@ -405,7 +457,7 @@ function envelopeColumn(j, s, out) {
     for (let i = 0; i < NT; i++) out[i] = Math.min(env, LOGC[col + i]);
     return;
   }
-  const kappa = ((K * (1 - s)) / s) * (THETA_STEP / TAU);
+  const kappa = ((K * (1 - s)) / s) * (g.STEP / TAU);
   // forwards: the window of h + 1 hues up to each hue; backwards: of h − 1 hues after it
   for (let k = 0; k < NT + h; k++) EXT1[k] = -LOGC[col + (k < h ? k - h + NT : k - h)] / TAU;
   for (let k = 0; k < NT + h - 1; k++) {
@@ -420,7 +472,7 @@ function envelopeColumn(j, s, out) {
   }
 }
 
-/** Default weights: chroma only, so S = 1 is the sRGB edge and every colour is reachable. */
+/** Default weights: chroma only, so S = 1 is the gamut edge and every colour is reachable. */
 const DEFAULT_WEIGHTS = [0, 1, 0];
 
 /** Weights [h, c, l] (hue, chroma, lightness), each 0–1, normalised to sum 1; all zero counts as equal. */
@@ -436,25 +488,28 @@ function strengths([h, c, l]) {
   return [h / Math.max(h + c, l), l / Math.max(l + c, h)];
 }
 
-// The S = 1 surface of one weight setting: c₁ lightness column by lightness column, each worked out (and
-// stored) when first needed, so a surface holds only the columns in use. Each hue takes the larger of itself and
-// the next one, so narrow peaks survive the interpolation.
+// The S = 1 surface of one weight setting in one gamut: c₁ lightness column by lightness column, each worked out
+// (and stored) when first needed, so a surface holds only the columns in use. Each hue takes the larger of itself
+// and the next one, so narrow peaks survive the interpolation.
 class Surface {
-  constructor(sTh, sL) {
+  constructor(g, sTh, sL) {
+    this.g = g;
     this.sTh = sTh;
     this.sL = sL;
-    this.cols = new Array(NE).fill(null);    // c₁ at every hue, per lightness
+    this.cols = new Array(g.NE).fill(null);  // c₁ at every hue, per lightness
     this.logP = null;                          // the plateau of the lightness weight, per hue
   }
 
   // log c after the hue envelope, for column j, into out
   envelope(j, out) {
+    const { NT, LOGC } = this.g;
     if (this.sTh <= 0) out.set(LOGC.subarray(j * NT, j * NT + NT));
-    else envelopeColumn(j, this.sTh, out);
+    else envelopeColumn(this.g, j, this.sTh, out);
   }
 
   plateau() {
     if (this.logP) return this.logP;
+    const { NT, NE, ELL } = this.g;
     const lo = new Float64Array(NT).fill(Infinity), hi = new Float64Array(NT).fill(-Infinity), v = new Float64Array(NT);
     for (let j = 0; j < NE; j++) {
       if (ELL[j] < BAND[0] || ELL[j] > BAND[1]) continue;
@@ -471,7 +526,7 @@ class Surface {
 
   column(j) {
     if (this.cols[j]) return this.cols[j];
-    const v = COLUMN, c1 = COLUMN_C1, col = j * NT;
+    const { NT, ELL, LOGC, HAS_COLOUR, COLUMN: v, COLUMN_C1: c1 } = this.g, col = j * NT;
     this.envelope(j, v);
     const logP = this.sL > 0 ? this.plateau() : null;
     const x = clamp((100 - ELL[j]) / TOP_TAPER, 0, 1), taper = x * x * (3 - 2 * x);
@@ -489,29 +544,29 @@ class Surface {
     return (this.cols[j] = out);
   }
 }
-const COLUMN = new Float64Array(NT), COLUMN_C1 = new Float64Array(NT);
 
-const SURFACES = new Map();
-let lastWeights = null, lastSurface = null;   // the last weights asked for, as given, so a run skips the key
-
+// The surface of these weights in the gamut in use. The last weights asked for are kept as given, so a run of
+// conversions skips the key.
 function surface(weights = DEFAULT_WEIGHTS) {
-  if (lastWeights && weights && weights[0] === lastWeights[0] && weights[1] === lastWeights[1]
-    && weights[2] === lastWeights[2] && weights.length === 3) return lastSurface;
+  const g = G, last = g.lastWeights;
+  if (last && weights && weights[0] === last[0] && weights[1] === last[1]
+    && weights[2] === last[2] && weights.length === 3) return g.lastSurface;
   const w = normaliseWeights(weights);
   const key = w.map((x) => x.toFixed(12)).join(',');
-  let s = SURFACES.get(key);
+  let s = g.surfaces.get(key);
   if (!s) {
-    s = new Surface(...strengths(w));
-    if (SURFACES.size > 32) SURFACES.delete(SURFACES.keys().next().value);
-    SURFACES.set(key, s);
+    s = new Surface(g, ...strengths(w));
+    if (g.surfaces.size > 32) g.surfaces.delete(g.surfaces.keys().next().value);
+    g.surfaces.set(key, s);
   }
-  lastWeights = [...weights];
-  lastSurface = s;
+  g.lastWeights = [...weights];
+  g.lastSurface = s;
   return s;
 }
 
 function c1At(surf, theta, ell) {
-  const t = mod(theta, 360) / THETA_STEP;
+  const { NT, NE, ELL, STEP } = surf.g;
+  const t = mod(theta, 360) / STEP;
   const i0 = Math.floor(t) % NT, i1 = (i0 + 1) % NT, wt = t - Math.floor(t);
   const e = clamp(ell, 0, 100);
   let lo = 0, hi = NE - 1;
@@ -527,14 +582,16 @@ function c1At(surf, theta, ell) {
 
 // --- conversions ------------------------------------------------------------
 
-const inSrgb3 = (r, g, b, tol = 1e-3) => {
+// Inside the gamut, within a relative tolerance: every linear channel at least −tol times the brightest, at most
+// 1 + tol.
+const inGamut3 = (r, g, b, tol = 1e-3) => {
   const top = Math.max(r, g, b);
   return Number.isFinite(r + g + b) && Math.min(r, g, b) >= -tol * Math.max(top, 0) && top <= 1 + tol;
 };
-const inSrgbLin = () => inSrgb3(LIN[0], LIN[1], LIN[2]);
+const inGamutLin = () => inGamut3(LIN[0], LIN[1], LIN[2]);
 const fin01 = (x) => (Number.isFinite(x) ? clamp(x, 0, 1) : 0);
 
-// How far LIN lies inside sRGB (negative outside), as the fit below judges a colour of colourfulness c and
+// How far LIN lies inside the gamut in use (negative outside), as the fit below judges a colour of colourfulness c and
 // OKLab hue theta: inside, and, unless it is very weak, still of that hue to within 1°.
 function fitMargin(c, theta, tol = 1e-3) {
   const r = LIN[0], g = LIN[1], b = LIN[2];
@@ -544,13 +601,13 @@ function fitMargin(c, theta, tol = 1e-3) {
   return c >= 0.5 && Math.abs(wrap180(oklabHueOf(XYZ[0], XYZ[1], XYZ[2]) - theta)) >= 1 ? -1 : m;
 }
 
-// For a colour just outside sRGB: the largest colourfulness below c at the same hue and lightness that fits,
+// For a colour just outside the gamut in use: the largest colourfulness below c at the same hue and lightness that fits,
 // left in LIN. The Python package finds it by bisection from 0 to c; this searches between 0.998 c (or 0.98 c) and c by false
-// position (Illinois) to 10⁻⁹ of c (the bisection resolves 10⁻⁶), each step starting from the last hue solution. Where rays leave sRGB and come back in
-// (SPLIT), or if 0.98 c doesn't fit either, it bisects as the Python package does, since bisection can land on
+// position (Illinois) to 10⁻⁹ of c (the bisection resolves 10⁻⁶), each step starting from the last hue solution. Where rays leave the gamut and come back in
+// (its SPLIT), or if 0.98 c doesn't fit either, it bisects as the Python package does, since bisection can land on
 // another stretch.
 function fitInside(ell, c, theta) {
-  const split = theta >= SPLIT[0] && theta <= SPLIT[1] && ell <= SPLIT[2];
+  const SPLIT = G.SPLIT, split = theta >= SPLIT[0] && theta <= SPLIT[1] && ell <= SPLIT[2];
   let gHi = fitMargin(c, theta), hHi = solvedHJ, sHi = solvedSlope;
   let lo = 0.998 * c, hi = c, gLo = -1;
   for (const f of split ? [] : [0.998, 0.98]) {   // usually just below c: the table's matrix was rounded
@@ -594,29 +651,55 @@ function fitInside(ell, c, theta) {
   LIN.set(best);
 }
 
-/** mHSL { h, s, l } to linear-light sRGB [r, g, b], 0–1. s and l are clamped, h wraps. */
-export function toLinear({ h, s, l }, weights) {
+// The gamut in the options of the conversions (sRGB if left out). A gamut passed in place of the options is an
+// error, not sRGB.
+function optionGamut(options) {
+  if (options == null) return srgb;
+  if (options.gamut !== undefined) return options.gamut;
+  if ('rgbToXyz' in options) throw new Error('pass the gamut in the options: { gamut }');
+  return srgb;
+}
+
+// mHSL { h, s, l } into LIN: linear-light RGB of the gamut in use, fitted inside it.
+function linearInGamut({ h, s, l }, weights) {
   const ell = ellOfL(clamp(l, 0, 100));
   const theta = thetaOfHue(h / 360);
   const c = clamp(s, 0, 1) * c1At(surface(weights), theta, ell);
   linearOf(ell, c, theta);
-  // rare points outside sRGB (near black, at the peaks of the primaries, and on the gamut edge, which the table
-  // holds as found with a rounded matrix): lower the colourfulness at the same hue and lightness until the colour
-  // fits and keeps its hue, instead of clipping channels
-  if (!inSrgbLin()) fitInside(ell, c, theta);
-  return [fin01(LIN[0]), fin01(LIN[1]), fin01(LIN[2])];
+  // rare points outside the gamut (near black, at the peaks of the primaries, and on the sRGB edge, which the
+  // table holds as found with a rounded matrix): lower the colourfulness at the same hue and lightness until the
+  // colour fits and keeps its hue, instead of clipping channels
+  if (!inGamutLin()) fitInside(ell, c, theta);
 }
 
-export function toSrgb(hsl, weights) {
-  const [r, g, b] = toLinear(hsl, weights);
+/** mHSL { h, s, l } to linear-light sRGB [r, g, b], 0–1. s and l are clamped, h wraps. options.gamut: the gamut s
+ *  refers to (sRGB if left out); a colour outside sRGB is brought in at the same hue and lightness. */
+export function toLinear(hsl, weights, options) {
+  const gamut = optionGamut(options);
+  use(gamut);
+  linearInGamut(hsl, weights);
+  const lin = [fin01(LIN[0]), fin01(LIN[1]), fin01(LIN[2])];
+  return gamut === srgb ? lin : srgbLinearOf(lin, gamut);   // as the colour object: from the clamped channels
+}
+
+/** mHSL to gamma-encoded sRGB [r, g, b], 0–1. options.gamut as for toLinear(). */
+export function toSrgb(hsl, weights, options) {
+  const [r, g, b] = toLinear(hsl, weights, options);
   return [encode(r), encode(g), encode(b)];
 }
 
-/** Linear-light sRGB [r, g, b] to mHSL { h, s, l }. Greys come back with h 0 and s 0.
- *  With { clamp: false }, s may exceed 1: the colour lies beyond what the weights reach. */
-export function fromLinear(rgb, weights, options) {
+/** mHSL to gamma-encoded RGB [r, g, b], 0–1, of the gamut in options.gamut (sRGB if left out). */
+export function toChannels(hsl, weights, options) {
+  use(optionGamut(options));
+  linearInGamut(hsl, weights);
+  return [encode(LIN[0]), encode(LIN[1]), encode(LIN[2])];
+}
+
+// mHSL of a colour given as linear-light RGB of the gamut `from`, with s relative to the gamut `gamut`.
+function hslOf(rgb, from, weights, gamut, options) {
   const doClamp = options?.clamp ?? true;
   const [r, g, b] = rgb;
+  use(from);
   const x = R00 * r + R01 * g + R02 * b, y = R10 * r + R11 * g + R12 * b, z = R20 * r + R21 * g + R22 * b;
   cam16Forward(x, y, z);
   const ell = outJ, c = outM;
@@ -624,14 +707,55 @@ export function fromLinear(rgb, weights, options) {
   const range = Math.max(r, g, b) - Math.min(r, g, b);
   if (c < 1e-6 || range <= 1e-12 * Math.max(Math.abs(r), Math.abs(g), Math.abs(b), 1)) return { h: 0, s: 0, l: L };
   const theta = oklabHueOf(x, y, z);
+  use(gamut);
   const c1 = c1At(surface(weights), theta, ell);
   let s = c1 > 1e-9 ? c / c1 : Infinity;
   if (doClamp) s = clamp(s, 0, 1);
   return { h: 360 * hueOfTheta(theta), s, l: L };
 }
 
-/** Gamma-encoded sRGB [r, g, b], 0–1, to mHSL { h, s, l }. */
+/** Linear-light sRGB [r, g, b] to mHSL { h, s, l }. Greys come back with h 0 and s 0. options.gamut: the gamut s
+ *  refers to (sRGB if left out). With { clamp: false }, s may exceed 1: the colour lies beyond what the weights
+ *  reach in the gamut, or outside it. */
+export function fromLinear(rgb, weights, options) {
+  return hslOf(rgb, srgb, weights, optionGamut(options), options);
+}
+
+/** Gamma-encoded sRGB [r, g, b], 0–1, to mHSL { h, s, l }. Options as for fromLinear(). */
 export const fromSrgb = (srgb, weights, options) => fromLinear([decode(srgb[0]), decode(srgb[1]), decode(srgb[2])], weights, options);
+
+/** Gamma-encoded RGB [r, g, b], 0–1, of the gamut in options.gamut (sRGB if left out) to mHSL { h, s, l }. Options
+ *  as for fromLinear(). */
+export function fromChannels(rgb, weights, options) {
+  const gamut = optionGamut(options);
+  return hslOf([decode(rgb[0]), decode(rgb[1]), decode(rgb[2])], gamut, weights, gamut, options);
+}
+
+// --- between gamuts ------------------------------------------------------------
+
+// Gamma-encoded channels of one gamut in another, unclipped: values outside 0–1 lie outside the target.
+function convert(rgb, from, to) {
+  if (from === to) return rgb;
+  const lin = rgb.map(decode);
+  return mul3(runtime(to).toRgb, mul3(from.rgbToXyz, lin)).map(encodeSigned);
+}
+
+// Linear-light sRGB of a colour given as linear RGB of a gamut. A colour outside sRGB is brought inside at the
+// same aLCh26 hue and lightness, with less colourfulness, as the conversions fit colours into their gamut.
+function srgbLinearOf(lin, gamut) {
+  const [x, y, z] = mul3(gamut.rgbToXyz, lin);
+  use(srgb);
+  LIN[0] = X00 * x + X01 * y + X02 * z;
+  LIN[1] = X10 * x + X11 * y + X12 * z;
+  LIN[2] = X20 * x + X21 * y + X22 * z;
+  if (!inGamutLin()) {
+    cam16Forward(x, y, z);
+    const ell = outJ, c = outM, theta = oklabHueOf(x, y, z);
+    linearOf(ell, c, theta);
+    fitInside(ell, c, theta);
+  }
+  return [fin01(LIN[0]), fin01(LIN[1]), fin01(LIN[2])];
+}
 
 // --- formatting and parsing ---------------------------------------------------
 
@@ -645,6 +769,8 @@ const NUM = String.raw`\s*([-+]?(?:\d+\.?\d*|\.\d+))\s*`;
 const RE_HEX = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i;
 const RE_RGB = new RegExp(String.raw`^rgba?\(${NUM},${NUM},${NUM}(?:,${NUM})?\)$`, 'i');
 const RE_HSL = new RegExp(String.raw`^hsla?\(${NUM}(?:deg)?,${NUM}%,${NUM}%(?:,${NUM})?\)$`, 'i');
+const NUM_SP = String.raw`\s+([-+]?(?:\d+\.?\d*|\.\d+))`;
+const RE_COLOR = new RegExp(String.raw`^color\(\s*([a-z0-9-]+)${NUM_SP}${NUM_SP}${NUM_SP}\s*(?:\/\s*[-+.\d%]+\s*)?\)$`, 'i');
 
 function classicHsl(h, s, l) {
   h = mod(h, 360) / 360; s = clamp(s, 0, 100) / 100; l = clamp(l, 0, 100) / 100;
@@ -676,33 +802,39 @@ export function parseSrgb(text) {
   return null;
 }
 
+// CSS color(<space> r g b) as { space, rgb }, or null.
+function parseColorFunction(text) {
+  const m = RE_COLOR.exec(String(text).trim());
+  return m ? { space: m[1].toLowerCase(), rgb: [2, 3, 4].map((i) => Number(m[i])) } : null;
+}
+
 // --- the colour object ---------------------------------------------------------
 
 const triple = (v) => (Array.isArray(v) ? v : [v.r, v.g, v.b]);
 const channels = ([r, g, b]) => ({ r, g, b });
-const WITH_KEYS = ['h', 's', 'l', 'weights'];
+const round4 = (x) => Math.round(x * 1e4) / 1e4;
+const WITH_KEYS = ['h', 's', 'l', 'weights', 'gamut'];
 
-// A colour is always exactly what its coordinates and weights describe. One made from RGB, sRGB, linear light or
-// a hex code keeps those exact values if the weights can reach it; if not, it is moved to the most colourful
-// reachable colour at the same hue and lightness (s = 1), and `reachable` is false.
+// A colour is always exactly what its coordinates, weights and gamut describe. One made from RGB, sRGB, linear
+// light or a hex code keeps those exact values if the weights can reach it in its gamut; if not, it is moved to
+// the most colourful reachable colour at the same hue and lightness, and `reachable` is false. Its RGB is kept in
+// its own gamut (`channels`); `srgb`, `rgb`, `hex` and `linear` are always sRGB.
 class Color {
-  #hsl; #srgb; #weights; #reachable = true; #cache = {};
+  #hsl; #rgb; #weights; #gamut; #reachable = true; #cache = {};
 
-  constructor({ hsl, srgb }, weights) {
+  constructor({ hsl, rgb }, weights, gamut) {
     this.#weights = Object.freeze(weights);
+    this.#gamut = gamut;
     if (hsl) {
       if (![hsl.h, hsl.s, hsl.l].every(Number.isFinite)) throw new Error('h, s and l must be finite numbers');
       this.#hsl = Object.freeze({ h: mod(hsl.h, 360), s: clamp(hsl.s, 0, 1), l: clamp(hsl.l, 0, 100) });
     } else {
-      const { h, s, l } = fromSrgb(srgb, weights, { clamp: false });
-      // within 1 %: the narrow peaks of sRGB at its primaries come out a little above s = 1
-      this.#reachable = s <= 1.01;
-      if (this.#reachable) {
-        this.#srgb = srgb;
-        this.#hsl = Object.freeze({ h, s: clamp(s, 0, 1), l });
-      } else {
-        this.#hsl = Object.freeze({ h, s: 1, l }); // out of reach: move to s = 1 at the same h and l
-      }
+      const { h, s, l } = fromChannels(rgb, weights, { clamp: false, gamut });
+      // within 1 %: the narrow peaks of the gamut at its primaries come out a little above s = 1
+      this.#reachable = s <= 1.01 && inGamut3(...rgb.map(decode));
+      if (this.#reachable) this.#rgb = rgb;
+      // out of reach: moved to s = 1 (or kept at s, if only outside the gamut) at the same h and l
+      this.#hsl = Object.freeze({ h, s: clamp(s, 0, 1), l });
     }
     Object.freeze(this);
   }
@@ -713,7 +845,31 @@ class Color {
   /** The weights [h, c, l] the coordinates refer to (as given, not normalised). */
   get weights() { return this.#weights; }
 
-  #srgbArray() { return this.#srgb ?? (this.#cache.srgb ??= toSrgb(this.#hsl, this.#weights)); }
+  /** The gamut whose edge s refers to: mhsl.srgb or a gamut module such as mhsl-p3.js. */
+  get gamut() { return this.#gamut; }
+
+  #rgbArray() { return this.#rgb ?? (this.#cache.rgb ??= toChannels(this.#hsl, this.#weights, { gamut: this.#gamut })); }
+
+  #srgbArray() {
+    if (this.#gamut === srgb) return this.#rgbArray();
+    return (this.#cache.srgb ??= srgbLinearOf(this.#rgbArray().map(decode), this.#gamut).map(encode));
+  }
+
+  /** Gamma-encoded RGB { r, g, b }, 0–1, unrounded, in the colour's gamut. For sRGB the same as srgb. */
+  get channels() { return channels(this.#rgbArray()); }
+
+  /** The colour as CSS in its gamut: '#rrggbb' for sRGB, color(display-p3 r g b) for Display P3. */
+  get css() {
+    if (this.#gamut === srgb) return this.hex;
+    return `color(${this.#gamut.name} ${this.#rgbArray().map((x) => round4(clamp(x, 0, 1))).join(' ')})`;
+  }
+
+  /** False if the colour lies outside sRGB (only possible in a wider gamut); srgb, rgb, hex and linear then give
+   *  the colour brought into sRGB at the same hue and lightness, with less colourfulness. */
+  get inSrgb() {
+    if (this.#gamut === srgb) return true;
+    return (this.#cache.inSrgb ??= inGamut3(...convert(this.#rgbArray(), this.#gamut, srgb).map(decode)));
+  }
 
   /** Gamma-encoded sRGB { r, g, b }, 0–1, unrounded. */
   get srgb() { return channels(this.#srgbArray()); }
@@ -724,97 +880,156 @@ class Color {
   /** 8-bit sRGB { r, g, b }, 0–255. */
   get rgb() { return channels(to8bit(this.#srgbArray())); }
 
-  /** '#rrggbb', also what the colour turns into as a string. */
+  /** '#rrggbb' (sRGB). */
   get hex() { return toHex(this.#srgbArray()); }
 
   /** aLCh26 coordinates { l, c, h }: CAM16 lightness, CAM16 colourfulness, OKLab hue in degrees. */
-  get alch() { return (this.#cache.alch ??= Object.freeze(alchFromLinear(this.#srgbArray().map(decode)))); }
+  get alch() {
+    if (this.#cache.alch) return this.#cache.alch;
+    const lin = this.#rgbArray().map(decode);
+    const alch = this.#gamut === srgb ? alchFromLinear(lin) : alchFromXyz(mul3(this.#gamut.rgbToXyz, lin));
+    return (this.#cache.alch = Object.freeze(alch));
+  }
 
-  /** False if the colour it was made from lies beyond what the weights reach; it was then moved to s = 1 at the
-   *  same hue and lightness. */
+  /** False if the colour it was made from lies beyond what the weights reach in the gamut; it was then moved to
+   *  s = 1 at the same hue and lightness. */
   get reachable() { return this.#reachable; }
 
-  /** A new colour with some coordinates (or the weights) changed, e.g. color.with({ l: 30 }); the rest stay as
-   *  they are. New weights keep the coordinates, so the colour changes; reweight() keeps the colour instead. */
+  /** A new colour with some coordinates (or the weights, or the gamut) changed, e.g. color.with({ l: 30 }); the
+   *  rest stay as they are. New weights or a new gamut keep the coordinates, so the colour changes; reweight()
+   *  and regamut() keep the colour instead. */
   with(changes = {}) {
     const unknown = Object.keys(changes).filter((key) => !WITH_KEYS.includes(key));
-    if (unknown.length) throw new Error(`with() takes h, s, l and weights, not ${unknown.join(', ')}`);
-    const { weights, ...hsl } = changes;
-    return new Color({ hsl: { ...this.value, ...hsl } }, weights === undefined ? this.#weights : checkWeights(weights));
+    if (unknown.length) throw new Error(`with() takes h, s, l, weights and gamut, not ${unknown.join(', ')}`);
+    const { weights, gamut, ...hsl } = changes;
+    return new Color({ hsl: { ...this.value, ...hsl } },
+      weights === undefined ? this.#weights : checkWeights(weights),
+      gamut === undefined ? this.#gamut : checkGamut(gamut));
   }
 
   /** The same colour, expressed under other weights (its s changes, h and l stay). If the weights can't reach
    *  it, the most colourful reachable colour at the same hue and lightness, with `reachable` false. */
-  reweight(weights) { return new Color({ srgb: this.#srgbArray() }, checkWeights(weights)); }
+  reweight(weights) { return recast(this, checkWeights(weights), this.#gamut); }
 
-  toString() { return this.hex; }
+  /** The same colour, expressed in another gamut (its s changes, h and l stay). If it lies outside the gamut or
+   *  beyond what the weights reach there, the most colourful reachable colour at the same hue and lightness, with
+   *  `reachable` false. */
+  regamut(gamut) { return recast(this, this.#weights, checkGamut(gamut)); }
+
+  /** The CSS of the colour (css). */
+  toString() { return this.css; }
 }
+
+// A colour under new weights and gamut, keeping the colour.
+const recast = (color, weights, gamut) =>
+  new Color({ rgb: convert(triple(color.channels), color.gamut, gamut) }, weights, gamut);
 
 function checkWeights(weights = DEFAULT_WEIGHTS) {
   normaliseWeights(weights); // validates
   return [...weights];
 }
 
-function fromSrgbColor(srgb, weights) {
-  const v = triple(srgb).map(Number);
-  if (v.length !== 3 || !v.every((x) => Number.isFinite(x) && x >= -1e-9 && x <= 1 + 1e-9)) {
-    throw new Error('sRGB needs three values from 0 to 1');
-  }
-  return new Color({ srgb: v }, checkWeights(weights));
+function checkGamut(gamut = srgb) {
+  runtime(gamut); // validates
+  return gamut;
 }
 
-function fromRgbColor(rgb, weights) {
+// A colour from gamma-encoded RGB in the gamut `from`, expressed in the (checked) gamut `gamut`.
+const fromEncoded = (rgb, from, weights, gamut) =>
+  new Color({ rgb: convert(rgb, from, gamut) }, checkWeights(weights), gamut);
+
+function checkUnit(values, what) {
+  const v = triple(values).map(Number);
+  if (v.length !== 3 || !v.every((x) => Number.isFinite(x) && x >= -1e-9 && x <= 1 + 1e-9)) {
+    throw new Error(`${what} needs three values from 0 to 1`);
+  }
+  return v;
+}
+
+// The gamut in the options of mhsl() and the from… functions (sRGB if left out), checked.
+function optionsGamut(options) {
+  if (options == null) return srgb;
+  if (typeof options !== 'object' || 'rgbToXyz' in options) {
+    throw new Error('the third argument is the options, e.g. { gamut: p3 }');
+  }
+  const unknown = Object.keys(options).filter((key) => key !== 'gamut');
+  if (unknown.length) throw new Error(`the options take gamut, not ${unknown.join(', ')}`);
+  return checkGamut(options.gamut);
+}
+
+function fromSrgbColor(values, weights, options) {
+  return fromEncoded(checkUnit(values, 'sRGB'), srgb, weights, optionsGamut(options));
+}
+
+function fromRgbColor(rgb, weights, options) {
   const v = triple(rgb).map(Number);
   if (v.length !== 3 || !v.every((x) => Number.isFinite(x) && x >= 0 && x <= 255)) {
     throw new Error('8-bit RGB needs three values from 0 to 255');
   }
-  return new Color({ srgb: v.map((x) => x / 255) }, checkWeights(weights));
+  return fromEncoded(v.map((x) => x / 255), srgb, weights, optionsGamut(options));
 }
 
-function fromHexColor(hex, weights) {
+function fromHexColor(hex, weights, options) {
   if (!RE_HEX.test(String(hex).trim())) throw new Error(`not a hex colour: ${hex}`);
-  return new Color({ srgb: parseSrgb(hex) }, checkWeights(weights));
+  return fromEncoded(parseSrgb(hex), srgb, weights, optionsGamut(options));
 }
 
-function fromCssColor(css, weights) {
-  const srgb = parseSrgb(css);
-  if (!srgb) throw new Error(`not a CSS colour: ${css}`);
-  return new Color({ srgb }, checkWeights(weights));
-}
-
-function fromLinearColor(linear, weights) {
-  const v = triple(linear).map(Number);
-  if (v.length !== 3 || !v.every((x) => Number.isFinite(x) && x >= -1e-9 && x <= 1 + 1e-9)) {
-    throw new Error('linear sRGB needs three values from 0 to 1');
+function fromCssColor(css, weights, options) {
+  const g = optionsGamut(options);
+  const fn = parseColorFunction(css);
+  if (fn) {
+    const from = fn.space === 'srgb' ? srgb : fn.space === g.name ? g : null;
+    if (!from) throw new Error(`color(${fn.space} …) needs its gamut: pass it in the options, { gamut }`);
+    return fromEncoded(fn.rgb, from, weights, g);
   }
-  return new Color({ srgb: v.map(encode) }, checkWeights(weights));
+  const rgb = parseSrgb(css);
+  if (!rgb) throw new Error(`not a CSS colour: ${css}`);
+  return fromEncoded(rgb, srgb, weights, g);
+}
+
+function fromLinearColor(linear, weights, options) {
+  return fromEncoded(checkUnit(linear, 'linear sRGB').map(encode), srgb, weights, optionsGamut(options));
+}
+
+function fromChannelsColor(values, weights, options) {
+  const g = optionsGamut(options);
+  return fromEncoded(checkUnit(values, `${g.name} RGB`), g, weights, g);
 }
 
 /**
  * Make a colour from mHSL coordinates { h, s, l }, 8-bit RGB as { r, g, b } or [r, g, b], a hex code, or CSS
- * rgb() and hsl() (hsl() read as classic HSL). weights [h, c, l], each 0–1, default [0, 1, 0].
- * Gamma-encoded sRGB in 0–1 goes through mhsl.fromSrgb().
+ * rgb(), hsl() (read as classic HSL) and color(srgb …) or color(<gamut> …). weights [h, c, l], each 0–1, default
+ * [0, 1, 0]. options.gamut: mhsl.srgb (default) or a gamut module such as mhsl-p3.js, e.g. { gamut: p3 }. RGB, hex,
+ * rgb() and hsl() are sRGB. Gamma-encoded sRGB in 0–1 goes through mhsl.fromSrgb(), RGB of the gamut through
+ * mhsl.fromChannels(). Given a colour, the same colour under new weights or in a new gamut.
  */
-export default function mhsl(input, weights) {
-  if (input instanceof Color) return weights == null ? input : input.reweight(weights);
+export default function mhsl(input, weights, options) {
+  if (input instanceof Color) {
+    if (weights == null && options == null) return input;
+    return recast(input, weights == null ? input.weights : checkWeights(weights),
+      optionsGamut({ gamut: input.gamut, ...options }));
+  }
   if (typeof input === 'string') {
     const t = input.trim();
-    return RE_HEX.test(t) ? fromHexColor(t, weights) : fromCssColor(t, weights);
+    return RE_HEX.test(t) ? fromHexColor(t, weights, options) : fromCssColor(t, weights, options);
   }
-  if (Array.isArray(input)) return fromRgbColor(input, weights);
+  if (Array.isArray(input)) return fromRgbColor(input, weights, options);
   if (input && typeof input === 'object') {
     if ('h' in input && 's' in input && 'l' in input) {
-      return new Color({ hsl: { h: Number(input.h), s: Number(input.s), l: Number(input.l) } }, checkWeights(weights));
+      const hsl = { h: Number(input.h), s: Number(input.s), l: Number(input.l) };
+      return new Color({ hsl }, checkWeights(weights), optionsGamut(options));
     }
-    if ('r' in input && 'g' in input && 'b' in input) return fromRgbColor(input, weights);
+    if ('r' in input && 'g' in input && 'b' in input) return fromRgbColor(input, weights, options);
   }
   throw new Error('cannot read this colour input');
 }
 
+mhsl.srgb = srgb;
 mhsl.fromSrgb = fromSrgbColor;
 mhsl.fromRgb = fromRgbColor;
 mhsl.fromHex = fromHexColor;
 mhsl.fromCss = fromCssColor;
 mhsl.fromLinear = fromLinearColor;
+mhsl.fromChannels = fromChannelsColor;
 
 export { Color };
