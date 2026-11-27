@@ -1,6 +1,6 @@
 # mHSL compared with HSL, HSLuv, HPLuv, Okhsl and HCT
 
-How mHSL (modulated HSL, built on the base space aLCh26, appearance LCh) compares with classic HSL and with four perceptual picker spaces: [HSLuv](https://www.hsluv.org/) and its pastel variant [HPLuv](https://www.hsluv.org/comparison/), [Okhsl](https://bottosson.github.io/posts/colorpicker/) and [HCT](https://github.com/material-foundation/material-color-utilities) (Google's Material Design colour space). How mHSL works is in [colour-space.md](colour-space.md).
+This document compares mHSL with classic HSL and four other perceptual picker spaces: [HSLuv](https://www.hsluv.org/), its pastel variant [HPLuv](https://www.hsluv.org/comparison/), [Okhsl](https://bottosson.github.io/posts/colorpicker/) and [HCT](https://github.com/material-foundation/material-color-utilities) (Google's Material Design colour space). How mHSL works is in [colour-space.md](colour-space.md).
 
 - [Overview](#overview)
 - [How they are compared](#how-they-are-compared)
