@@ -1,12 +1,23 @@
 // Runs the shader on grids of inputs, reads the results back as floats and compares them with mhsl.js,
-// for each named weight setting.
+// for each named weight setting. ?gamut=p3 tests mhsl-p3.glsl against mhsl.js with mhsl-p3.js, in
+// Display P3 channels; otherwise mhsl.glsl in sRGB.
 //   Forward: mHSL to sRGB, judged on the largest channel difference.
 //   Inverse: 8-bit sRGB to mHSL, judged on each coordinate; hue only where s is above 0.01.
 //   Round trip: 8-bit sRGB to mHSL and back, all in the shader, for the colours the weights reach.
 //   Continuity: s = 1 as the hue strength sweeps from 0 to 1, judged on the largest step between
 //   neighbouring settings against the libraries' largest step.
 
-import { toSrgb, fromSrgb } from '../../js/mhsl.js';
+import { toChannels, fromChannels } from '../../js/mhsl.js';
+import p3 from '../../js/mhsl-p3.js';
+
+// The gamut under test: its shader file, its gamut module, and the shader functions to call (in the
+// sRGB file under their sRGB names, which the P3 file leaves out).
+const P3 = new URLSearchParams(location.search).get('gamut') === 'p3';
+const GAMUT = P3
+  ? { file: 'mhsl-p3.glsl', name: 'Display P3', to: 'mhslToChannels', from: 'mhslFromChannels', options: { gamut: p3 } }
+  : { file: 'mhsl.glsl', name: 'sRGB', to: 'mhslToSrgb', from: 'mhslFromSrgb', options: {} };
+const refTo = (hsl, w) => toChannels(hsl, w, GAMUT.options);
+const refFrom = (rgb, w, options) => fromChannels(rgb, w, { ...GAMUT.options, ...options });
 
 const WEIGHTS = [[0, 1, 0], [1, 0, 0], [0, 0, 1], [1, 1, 0], [1, 0, 1], [0, 1, 1], [1, 1, 1]];
 
@@ -47,7 +58,7 @@ void main() {
   vec3 w = uWeights;
   vec3 hsl;
   if (uKind == 1 || uKind == 3) {          // inverse, round trip: 8-bit sRGB every 15
-    hsl = mhslFromSrgb(vec3(float(p.x % ${INV.n}), float(p.x / ${INV.n}), float(p.y)) * 15.0 / 255.0, w);
+    hsl = ${GAMUT.from}(vec3(float(p.x % ${INV.n}), float(p.x / ${INV.n}), float(p.y)) * 15.0 / 255.0, w);
   } else if (uKind == 0) {                 // forward grid
     hsl = vec3(float(p.x) * 2.0, float(p.y % ${FWD.ss}) / 10.0, float(p.y / ${FWD.ss}) * 5.0);
   } else {                                 // continuity sweep
@@ -55,14 +66,14 @@ void main() {
     float k = float(p.y) / ${SWEEP.steps}.0;
     w = vec3(k, 1.0 - k, w.z);
   }
-  if (uKind != 1) hsl = mhslToSrgb(hsl, w);
+  if (uKind != 1) hsl = ${GAMUT.to}(hsl, w);
   o = vec4(hsl, 1.0);
 }`;
 
 const PLANE = `
 void main() {
   vec2 q = gl_FragCoord.xy / 1024.0;
-  o = vec4(mhslToSrgb(vec3(q.x * 360.0, 1.0, q.y * 100.0), uWeights), 1.0);
+  o = vec4(${GAMUT.to}(vec3(q.x * 360.0, 1.0, q.y * 100.0), uWeights), 1.0);
 }`;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -237,12 +248,21 @@ async function createRunner(library) {
 
 const hueDiff = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
 
-// OKLab (Ottosson 2020) of gamma-encoded sRGB, for the colour difference ΔE × 100.
+// OKLab (Ottosson 2020) of gamma-encoded RGB of the gamut, for the colour difference ΔE × 100: for sRGB
+// with Ottosson's matrix from linear sRGB, for another gamut through its XYZ.
+const OK_M1 = [[0.8189330101, 0.3618667424, -0.1288597137], [0.0329845436, 0.9293118715, 0.0361456387],
+  [0.0482003018, 0.2643662691, 0.633851707]];
 function oklab(rgb) {
-  const [r, g, b] = rgb.map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
-  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
-  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
-  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  let [r, g, b] = rgb.map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  let l, m, s;
+  if (P3) {
+    const xyz = p3.rgbToXyz.map((row) => row[0] * r + row[1] * g + row[2] * b);
+    [l, m, s] = OK_M1.map((row) => Math.cbrt(row[0] * xyz[0] + row[1] * xyz[1] + row[2] * xyz[2]));
+  } else {
+    l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+    m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+    s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  }
   return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
     1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
     0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
@@ -258,7 +278,7 @@ async function testWeights({ run, time }, w) {
     let max = 0, over = 0, worst = null, de = 0;
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const inp = fwdInput(x, y);
-      const ref = toSrgb(inp, w);
+      const ref = refTo(inp, w);
       const k = 4 * (y * W + x);
       const d = Math.max(...[0, 1, 2].map((i) => Math.abs(out[k + i] - ref[i])));
       if (d > 1 / 255) over++;
@@ -273,7 +293,7 @@ async function testWeights({ run, time }, w) {
     const { out, ms } = await run('inverse', w, W, H);
     let dl = 0, ds = 0, dh = 0, worstS = null;
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      const ref = fromSrgb(invInput(x, y), w);
+      const ref = refFrom(invInput(x, y), w);
       const k = 4 * (y * W + x);
       dl = Math.max(dl, Math.abs(out[k + 2] - ref.l));
       if (Math.abs(out[k + 1] - ref.s) > ds) {
@@ -291,7 +311,7 @@ async function testWeights({ run, time }, w) {
     let max = 0, n = 0;
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const rgb = invInput(x, y);
-      if (fromSrgb(rgb, w, { clamp: false }).s > 0.999) continue;
+      if (refFrom(rgb, w, { clamp: false }).s > 0.999) continue;
       n++;
       const k = 4 * (y * W + x);
       max = Math.max(max, ...[0, 1, 2].map((i) => Math.abs(out[k + i] - rgb[i])));
@@ -313,7 +333,7 @@ async function testSweep({ run }, lightness) {
   const refs = [];
   for (let k = 0; k < H; k++) {
     const w = sweepWeights(k, lightness);
-    refs.push(Array.from({ length: W }, (_, x) => toSrgb(sweepInput(x), w)));
+    refs.push(Array.from({ length: W }, (_, x) => refTo(sweepInput(x), w)));
   }
   let step = 0, libStep = 0, de = 0;
   for (let k = 0; k < H; k++) for (let x = 0; x < W; x++) {
@@ -330,9 +350,9 @@ const cls = (ok) => (ok ? 'pass' : 'fail');
 const fmt255 = (x) => `${(x * 255).toFixed(2)}/255`;
 
 async function main() {
-  const library = await (await fetch(`../mhsl.glsl?${Date.now()}`)).text();
+  const library = await (await fetch(`../${GAMUT.file}?${Date.now()}`)).text();
   const sections = [];
-  summary.push(gpuName(), navigator.userAgent);
+  summary.push(`${GAMUT.file} (${GAMUT.name}), against mhsl.js${P3 ? ' with mhsl-p3.js' : ''}`, gpuName(), navigator.userAgent);
   let allPass = true;
   for (const mode of MODES) {
     const L = mode.limits;
@@ -392,7 +412,7 @@ async function main() {
     <p>Steps in ΔE × 100 between neighbouring settings, s every 1/${SWEEP.steps}, at s = 1 on ${SWEEP.hues * SWEEP.ls} colours. A pass needs the shader's largest step to stay within 1.5 times the libraries'.</p>`);
   }
   document.getElementById('results').innerHTML = `
-    <p class="${cls(allPass)}" id="verdict">${allPass ? 'All tests pass.' : 'Some tests fail.'}</p>
+    <p class="${cls(allPass)}" id="verdict">${GAMUT.file} (${GAMUT.name}): ${allPass ? 'All tests pass.' : 'Some tests fail.'}</p>
     ${sections.join('\n')}
     <p>Forward grid ${FWD.hues} × ${FWD.ls * FWD.ss} colours, inverse grid ${INV.n ** 3} colours. The plane is a hue–lightness
     field at s = 1, timed as the median of nine draws, on the GPU where the browser allows it.</p>

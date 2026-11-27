@@ -10,6 +10,8 @@
 // GLSL ES 3.00 (WebGL2), also GLSL 1.30 and later on the desktop. Paste it after #version and the
 // precision line; it needs highp floats. On Shadertoy, paste it into the Common tab.
 //
+// Gamut: sRGB, s = 1 on its edge. mhsl-p3.glsl is the same for Display P3, with the same functions.
+//
 // Coordinates (mHSL), as vec3(h, s, l):
 //   h  hue in degrees [0, 360), spaced by the Munsell hue circle (0 = Munsell 5R, 90 = 10Y, 180 = 5BG)
 //   s  saturation [0, 1]: 0 is grey, 1 the most colourful colour the weights allow at that hue and lightness
@@ -22,7 +24,7 @@
 // adaptation. See colour-space.md in the repository for the full definition.
 //
 // The same construction as mhsl.js and the Python package, which stay the reference. The shader
-// works out the sRGB gamut edge itself instead of reading the libraries' gamut table, which is far too
+// works out the gamut edge itself instead of reading the libraries' gamut table, which is far too
 // large for a shader, and reads the rest of the S = 1 surface from small tables generated from the
 // Python package (tools/build-tables.py). It follows the libraries for every weight setting whose hue
 // strength, H / max(H + C, L), is 0, ½ or 1: all settings named in the README and every setting
@@ -53,11 +55,18 @@ int mhslRuntime(int n, float x) { return x > -1e30 ? n : 0; }
 // value through the function below it, since some mobile GPUs reject arrays of more than about
 // 4,096 elements. Small tables also compile faster on some phones.
 
+// The gamut: srgb. 1 in the sRGB file, which then also has the functions under their sRGB names.
+#define MHSL_GAMUT_SRGB 1
+// Linear RGB of the gamut to CIE XYZ (white Y = 1) and back, and the same for sRGB.
 const mat3 MHSL_RGB_TO_XYZ = mat3(0.4124, 0.2126, 0.0193, 0.3576, 0.7152, 0.1192, 0.1805, 0.0722, 0.9505);
 const mat3 MHSL_XYZ_TO_RGB = mat3(3.240625477, -0.9689307147, 0.05571012045, -1.537207972, 1.875756061, -0.2040210506, -0.4986285987, 0.04151752384, 1.056995942);
+const mat3 MHSL_SRGB_TO_XYZ = mat3(0.4124, 0.2126, 0.0193, 0.3576, 0.7152, 0.1192, 0.1805, 0.0722, 0.9505);
+const mat3 MHSL_XYZ_TO_SRGB = mat3(3.240625477, -0.9689307147, 0.05571012045, -1.537207972, 1.875756061, -0.2040210506, -0.4986285987, 0.04151752384, 1.056995942);
 // The libraries' gamut table was made with the rounded inverse printed in the sRGB standard
 // (IEC 61966-2-1); the shader uses it where it works out the table's gamut edge.
 const mat3 MHSL_XYZ_TO_RGB_GAMUT = mat3(3.2406, -0.9689, 0.0557, -1.5372, 1.8758, -0.204, -0.4986, 0.0415, 1.057);
+// The lightness from which the gamut table steps by 0.05 (0.1 below 20, 0.5 up to here).
+const float MHSL_ELL_FINE = 90.0;
 const mat3 MHSL_M16 = mat3(0.401288, -0.250268, -0.002079, 0.650173, 1.204414, 0.048952, -0.051461, 0.045854, 0.953127);
 const mat3 MHSL_M16_INV = mat3(1.862067855, 0.3875265432, -0.01584149885, -1.011254631, 0.6214474419, -0.03412293803, 0.1491867754, -0.008973985168, 1.049964437);
 const mat3 MHSL_OK_M1 = mat3(0.8189330101, 0.0329845436, 0.0482003018, 0.3618667424, 0.9293118715, 0.2643662691, -0.1288597137, 0.0361456387, 0.633851707);
@@ -328,22 +337,22 @@ const uvec4 MHSL_BAND[540] = uvec4[](
 float mhslBandAt(int i) { return unpackHalf2x16(MHSL_BAND[i >> 3][(i >> 1) & 3])[i & 1]; }
 
 
-// Where rays of constant hue and lightness leave sRGB and come back in (OKLab hue from, to, and
-// lightness up to), found in the gamut table. There the shader finds the edge by bisection, as the table
-// was made, since bisection can land on the far stretch.
+// Where rays of constant hue and lightness leave the gamut and come back in (OKLab hue from, to, and
+// lightness up to; none if empty), found in the gamut table. There the shader finds the edge by
+// bisection, as the table was made, since bisection can land on the far stretch.
 const vec3 MHSL_SPLIT = vec3(263.5, 264.5, 31.0);
 // END GENERATED
 
-// --- sRGB -------------------------------------------------------------------------------------------
+// --- the transfer curve and the gamut ---------------------------------------------------------------
 
-// Gamma-encoded sRGB (0–1) to linear light.
+// Gamma-encoded (0–1) to linear light, with the sRGB transfer curve, which every gamut here uses.
 vec3 mhslDecode(vec3 c) {
   vec3 lo = c / 12.92;
   vec3 hi = sign(c) * pow((abs(c) + 0.055) / 1.055, vec3(2.4));
   return mix(hi, lo, vec3(lessThanEqual(c, vec3(12.92 * 0.0031308))));
 }
 
-// Linear light to gamma-encoded sRGB, clamped to 0–1.
+// Linear light to gamma-encoded, clamped to 0–1.
 vec3 mhslEncode(vec3 c) {
   c = clamp(c, 0.0, 1.0);
   vec3 lo = 12.92 * c;
@@ -351,9 +360,9 @@ vec3 mhslEncode(vec3 c) {
   return mix(hi, lo, vec3(lessThanEqual(c, vec3(0.0031308))));
 }
 
-// How far a linear-light colour lies inside sRGB, within the libraries' tolerance: every channel at
-// least −0.001 times the brightest and at most 1.001 (rays of constant OKLab hue graze the RGB cube
-// near its edges). Negative outside.
+// How far a colour, in linear light of the gamut, lies inside it, within the libraries' tolerance: every
+// channel at least −0.001 times the brightest and at most 1.001 (rays of constant OKLab hue graze the RGB
+// cube near its edges). Negative outside.
 float mhslMargin(vec3 lin) {
   float top = max(lin.r, max(lin.g, lin.b));
   float bottom = min(lin.r, min(lin.g, lin.b));
@@ -361,7 +370,7 @@ float mhslMargin(vec3 lin) {
   return isnan(m) ? -1.0 : m;
 }
 
-bool mhslInSrgb(vec3 lin) { return mhslMargin(lin) >= 0.0; }
+bool mhslInGamut(vec3 lin) { return mhslMargin(lin) >= 0.0; }
 
 // --- aLCh26: CAM16 lightness and colourfulness, OKLab hue ---------------------------------------------
 
@@ -481,11 +490,11 @@ vec3 mhslAlchToXyz(vec3 lch) {
   return mhslAlchToXyzFrom(lch, hs);
 }
 
-// Linear-light sRGB to aLCh26.
-vec3 mhslAlchFromLinear(vec3 rgb) { return mhslAlchFromXyz(MHSL_RGB_TO_XYZ * rgb); }
+// Linear-light sRGB to aLCh26 (sRGB in every gamut, as in the libraries).
+vec3 mhslAlchFromLinear(vec3 rgb) { return mhslAlchFromXyz(MHSL_SRGB_TO_XYZ * rgb); }
 
 // aLCh26 to linear-light sRGB, unclipped: values outside 0–1 lie outside sRGB.
-vec3 mhslAlchToLinear(vec3 lch) { return MHSL_XYZ_TO_RGB * mhslAlchToXyz(lch); }
+vec3 mhslAlchToLinear(vec3 lch) { return MHSL_XYZ_TO_SRGB * mhslAlchToXyz(lch); }
 
 // --- mHSL axes --------------------------------------------------------------------------------------
 
@@ -553,7 +562,7 @@ float mhslLOfEll(float ell) {
 
 // --- The S = 1 surface ---------------------------------------------------------------------------------
 
-// The margin inside sRGB of an aLCh26 colour, measured as the libraries' gamut table was made, or,
+// The margin inside the gamut of an aLCh26 colour, measured as the libraries' gamut table was made, or,
 // for fit, as the libraries check a colour before showing it: with the exact matrix, and only if the
 // colour has kept its hue to within 1°.
 float mhslMarginAt(float ell, float c, float theta, inout vec2 hs, bool fit) {
@@ -565,7 +574,7 @@ float mhslMarginAt(float ell, float c, float theta, inout vec2 hs, bool fit) {
 }
 
 // Colourfulness at lightness ell from the two tables over lightness 0, …, 100: the soft lower envelope
-// over all hues (MHSL_GLOBAL), then the largest colourfulness in sRGB at any hue (MHSL_GAMUT_MAX).
+// over all hues (MHSL_GLOBAL), then the largest colourfulness in the gamut at any hue (MHSL_GAMUT_MAX).
 // Tables are read in loops throughout, each from one place in the code: some mobile drivers copy a
 // constant array for every place that reads it with a computed index, and the shader then took many
 // seconds to compile on a phone.
@@ -578,13 +587,13 @@ vec2 mhslByLightness(float ell) {
   return vec2(mix(v[0], v[1], w), mix(v[2], v[3], w));
 }
 
-// Largest colourfulness inside sRGB at lightness ell and OKLab hue theta: the gamut edge, as in the
+// Largest colourfulness inside the gamut at lightness ell and OKLab hue theta: the gamut edge, as in the
 // libraries' gamut table. Found by false position (the Illinois variant) between lo, inside, and hi,
-// outside; lo falls back to 0 and hi to 160 if they aren't. Where rays leave sRGB and come back in
+// outside; lo falls back to 0 and hi to 160 if they aren't. Where rays leave the gamut and come back in
 // (MHSL_SPLIT), by bisection from 0 to 160 instead, as the table was made. One loop with one
 // evaluation per step, so that the compiler inlines the solver only once. hs comes back with the hue
 // solution at the edge.
-// With fit, the colourfulness lo itself if that colour lies inside sRGB, as the libraries check it
+// With fit, the colourfulness lo itself if that colour lies inside the gamut, as the libraries check it
 // before showing it, and otherwise the largest one below it that does, which the libraries find by
 // bisection from 0 to lo (the shader too, near the blue primary).
 float mhslGamutEdge(float ell, float theta, float lo, float hi, inout vec2 hs, bool fit) {
@@ -767,8 +776,8 @@ float mhslC1Node(float theta, float ell, vec3 levels, float sL, inout float gues
     en[q] = lv == 0 ? 0.0 : global + (lv == 1 ? mhslHueOffset(theta, ell) : 0.0);
   }
   float plateauA = pl[0], plateauB = pl[1], envA = en[0], envB = en[1];
-  // Where the weighted surface lies safely inside sRGB, the gamut edge doesn't change it, and one test
-  // inside sRGB replaces the search for the edge. Without hue strength the soft minimum with the
+  // Where the weighted surface lies safely inside the gamut, its edge doesn't change it, and one test
+  // inside the gamut replaces the search for the edge. Without hue strength the soft minimum with the
   // plateau is the plateau itself, to within 5e-7, once the edge lies 10 τ above it. Level 0 without
   // lightness strength is the gamut edge itself, so it always needs the edge.
   if (la > 0 || sL > 0.0) {
@@ -798,10 +807,10 @@ float mhslC1Node(float theta, float ell, vec3 levels, float sL, inout float gues
 }
 
 // The lightness nodes of the libraries' gamut table around ell, and the weight between them: steps of
-// 0.1 below 20, 0.5 up to 90 and 0.05 above.
+// 0.1 below 20, 0.5 up to MHSL_ELL_FINE and 0.05 above.
 vec3 mhslEllNodes(float ell) {
-  float step = ell < 20.0 ? 0.1 : (ell < 90.0 ? 0.5 : 0.05);
-  float base = ell < 20.0 ? 0.0 : (ell < 90.0 ? 20.0 : 90.0);
+  float step = ell < 20.0 ? 0.1 : (ell < MHSL_ELL_FINE ? 0.5 : 0.05);
+  float base = ell < 20.0 ? 0.0 : (ell < MHSL_ELL_FINE ? 20.0 : MHSL_ELL_FINE);
   float e0 = base + floor((ell - base) / step) * step;
   return vec3(e0, e0 + step, clamp((ell - e0) / step, 0.0, 1.0));
 }
@@ -818,8 +827,8 @@ float mhslC1(float theta, float ell, vec3 weights, inout vec2 hs) {
   vec3 levels = mhslLevels(st.x);
   float guess = 0.0;
   float hue = mod(theta, 360.0);
-  // Near the blue primary, where rays leave sRGB and come back in, the edge between two nodes of the
-  // table can lie on either stretch, so even the fast mode reads it from the nodes there.
+  // Where rays leave the gamut and come back in (in sRGB near the blue primary), the edge between two
+  // nodes of the table can lie on either stretch, so even the fast mode reads it from the nodes there.
   bool split = hue >= MHSL_SPLIT.x - MHSL_THETA_STEP && hue <= MHSL_SPLIT.y && ell <= MHSL_SPLIT.z;
   bool nodes = MHSL_MATCH_LIBRARIES != 0 || split;
   float t = hue / MHSL_THETA_STEP;
@@ -849,14 +858,14 @@ float mhslC1(float theta, float ell, vec3 weights) {
 
 // --- mHSL -------------------------------------------------------------------------------------------
 
-// mHSL vec3(h, s, l) to linear-light sRGB (0–1). s and l are clamped, h wraps.
-vec3 mhslToLinear(vec3 hsl, vec3 weights) {
+// mHSL vec3(h, s, l) to linear light of the gamut (0–1). s and l are clamped, h wraps.
+vec3 mhslToGamutLinear(vec3 hsl, vec3 weights) {
   float theta = mhslThetaOfHue(hsl.x / 360.0);
   float ell = mhslEllOfL(hsl.z);
   vec2 hs = vec2(theta, 1.0);
   float c = clamp(hsl.y, 0.0, 1.0) * mhslC1(theta, ell, weights, hs);
-  // Usually the colour itself. For the rare points just outside sRGB (near black, at the peaks of the
-  // primaries, and on the gamut edge, which the table found with a rounded matrix) the libraries lower
+  // Usually the colour itself. For the rare points just outside the gamut (near black, at the peaks of
+  // the primaries, and on the sRGB edge, which the table found with a rounded matrix) the libraries lower
   // the colourfulness at the same hue and lightness until the colour fits and keeps its hue.
   c = mhslGamutEdge(ell, theta, c, c, hs, true);
   vec3 lin = MHSL_XYZ_TO_RGB * mhslCam16Inverse(ell, c, c > 1e-9 ? hs.x : theta);
@@ -864,9 +873,9 @@ vec3 mhslToLinear(vec3 hsl, vec3 weights) {
   return clamp(lin, 0.0, 1.0);
 }
 
-// Linear-light sRGB (0–1) to mHSL vec3(h, s, l). Greys come back with h 0 and s 0. s is clamped to 1
-// for colours beyond what the weights reach.
-vec3 mhslFromLinear(vec3 rgb, vec3 weights) {
+// Linear light of the gamut (0–1) to mHSL vec3(h, s, l). Greys come back with h 0 and s 0. s is clamped
+// to 1 for colours beyond what the weights reach.
+vec3 mhslFromGamutLinear(vec3 rgb, vec3 weights) {
   vec3 xyz = MHSL_RGB_TO_XYZ * rgb;
   vec2 jm = mhslCam16JM(xyz);
   float l = mhslLOfEll(jm.x);
@@ -879,14 +888,35 @@ vec3 mhslFromLinear(vec3 rgb, vec3 weights) {
   return vec3(360.0 * mhslHueOfTheta(theta), clamp(s, 0.0, 1.0), l);
 }
 
+// mHSL vec3(h, s, l) to gamma-encoded RGB of the gamut (0–1), the colour to show. The same in every
+// gamut's file, so that swapping the file swaps the gamut.
+vec3 mhslToChannels(vec3 hsl, vec3 weights) { return mhslEncode(mhslToGamutLinear(hsl, weights)); }
+
+// Gamma-encoded RGB of the gamut (0–1) to mHSL vec3(h, s, l).
+vec3 mhslFromChannels(vec3 rgb, vec3 weights) { return mhslFromGamutLinear(mhslDecode(rgb), weights); }
+
+vec3 mhslToChannels(vec3 hsl) { return mhslToChannels(hsl, MHSL_DEFAULT_WEIGHTS); }
+vec3 mhslFromChannels(vec3 rgb) { return mhslFromChannels(rgb, MHSL_DEFAULT_WEIGHTS); }
+
+#if MHSL_GAMUT_SRGB
+// In the sRGB file, the channels are sRGB: the functions under their sRGB names. Other gamuts' files
+// leave them out, so that code written for sRGB doesn't show their values as sRGB.
+
+// mHSL vec3(h, s, l) to linear-light sRGB (0–1).
+vec3 mhslToLinear(vec3 hsl, vec3 weights) { return mhslToGamutLinear(hsl, weights); }
+
+// Linear-light sRGB (0–1) to mHSL vec3(h, s, l).
+vec3 mhslFromLinear(vec3 rgb, vec3 weights) { return mhslFromGamutLinear(rgb, weights); }
+
 // mHSL vec3(h, s, l) to gamma-encoded sRGB (0–1), the colour to show.
-vec3 mhslToSrgb(vec3 hsl, vec3 weights) { return mhslEncode(mhslToLinear(hsl, weights)); }
+vec3 mhslToSrgb(vec3 hsl, vec3 weights) { return mhslToChannels(hsl, weights); }
 
 // Gamma-encoded sRGB (0–1) to mHSL vec3(h, s, l).
-vec3 mhslFromSrgb(vec3 rgb, vec3 weights) { return mhslFromLinear(mhslDecode(rgb), weights); }
+vec3 mhslFromSrgb(vec3 rgb, vec3 weights) { return mhslFromChannels(rgb, weights); }
 
 // The same with the default weights (0, 1, 0).
 vec3 mhslToLinear(vec3 hsl) { return mhslToLinear(hsl, MHSL_DEFAULT_WEIGHTS); }
 vec3 mhslFromLinear(vec3 rgb) { return mhslFromLinear(rgb, MHSL_DEFAULT_WEIGHTS); }
 vec3 mhslToSrgb(vec3 hsl) { return mhslToSrgb(hsl, MHSL_DEFAULT_WEIGHTS); }
 vec3 mhslFromSrgb(vec3 rgb) { return mhslFromSrgb(rgb, MHSL_DEFAULT_WEIGHTS); }
+#endif
