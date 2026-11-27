@@ -1,6 +1,6 @@
 # aLCh26 and mHSL
 
-This document defines aLCh26 (appearance LCh, version 2026) and mHSL (modulated HSL): how they are built, how to convert to and from sRGB, and why each part is the way it is. What the two spaces are for and how to choose the weights is in the [README](README.md). How mHSL compares with other picker spaces is in [comparison.md](comparison.md).
+This document defines aLCh26 (appearance LCh, version 2026) and mHSL (modulated HSL): how they are built, how to convert to and from RGB (red, green, blue), and why each part is the way it is. What the two spaces are for and how to choose the weights is in the [README](README.md). How mHSL compares with other picker spaces is in [comparison.md](comparison.md).
 
 - [aLCh26](#alch26)
   - [Lightness ℓ](#lightness-ℓ)
@@ -11,8 +11,8 @@ This document defines aLCh26 (appearance LCh, version 2026) and mHSL (modulated 
   - [The lightness axis](#the-lightness-axis)
   - [Saturation and the weights](#saturation-and-the-weights)
   - [Reach](#reach)
-- [mHSL to sRGB](#mhsl-to-srgb)
-- [sRGB to mHSL](#srgb-to-mhsl)
+- [mHSL to RGB](#mhsl-to-rgb)
+- [RGB to mHSL](#rgb-to-mhsl)
 - [Design decisions](#design-decisions)
 - [Constants and tables](#constants-and-tables)
 - [References](#references)
@@ -48,7 +48,7 @@ From (ℓ, c, θ) back to XYZ, J = ℓ and M = c, and one quantity is found nume
 
 In this document H, S and L are each in [0, 1], which keeps the formulas simple. The implementations, and the [README](README.md#coordinates-and-weights), use h = 360 H in degrees, s = S and l = 100 L.
 
-mHSL maps H to θ and L to ℓ, the same at every weight setting. S scales colourfulness from grey (S = 0) to a surface c₁(θ, ℓ) at S = 1, which comes from the sRGB gamut and is shaped by the weights. So S is saturation in the HSL sense: a share of what the space reaches at that hue and lightness, not colourfulness relative to brightness.
+mHSL maps H to θ and L to ℓ, the same at every weight setting. S scales colourfulness from grey (S = 0) to a surface c₁(θ, ℓ) at S = 1, which comes from the gamut and is shaped by the weights. So S is saturation in the HSL sense: a share of what the space reaches at that hue and lightness, not colourfulness relative to brightness.
 
 ### The hue axis
 
@@ -58,7 +58,7 @@ H follows the Munsell hue circle. Each of the 40 Munsell hue pages (2.5R, 5R, �
 H = \frac{(\text{hue index} - 5) \bmod 100}{100}
 ```
 
-so that H = 0 is 5R (OKLab 21.8°), H = 0.25 is 10Y, H = 0.5 is 5BG, and so on. Between knots, H is linear in θ. The map is monotone in both directions and the same at every lightness and saturation, so a line of constant H is a line of constant OKLab hue. sRGB red lies at H = 0.026. 
+so that H = 0 is 5R (OKLab 21.8°), H = 0.25 is 10Y, H = 0.5 is 5BG, and so on. Between knots, H is linear in θ. The map is monotone in both directions and the same at every lightness and saturation, so a line of constant H is a line of constant OKLab hue. The red of sRGB (standard RGB) lies at H = 0.026. 
 
 ### The lightness axis
 
@@ -68,7 +68,9 @@ So L = 0 is black, L = 1 is white, and [equal L steps are equal L* steps for gre
 
 ### Saturation and the weights
 
-**What the weights change.** mHSL is a cylinder mapped into aLCh26. H and L map to θ and ℓ the same way under every weight setting. Only the radial part depends on the weights, through c₁. So the weights decide where the cylinder's wall, S = 1, lies inside the sRGB solid. On its surface at (0, 1, 0), evened out around the hue circle at (1, 0, 0), levelled across lightness at (0, 0, 1). Between the wall and the surface lie the colours those weights can't reach.
+**The gamut.** S refers to an RGB gamut, given by its linear RGB to XYZ matrix and its gamut edge c_max (below): sRGB by default, or Display P3. sRGB uses the matrix of the sRGB standard (IEC 61966-2-1, of the International Electrotechnical Commission). Display P3's matrix is worked out from its primaries and the white of the sRGB matrix, so that greys are the same in both. Both use the sRGB transfer function. H and L don't depend on the gamut; only c₁ does.
+
+**What the weights change.** mHSL is a cylinder mapped into aLCh26. H and L map to θ and ℓ the same way under every weight setting. Only the radial part depends on the weights, through c₁. So the weights decide where the cylinder's wall, S = 1, lies inside the gamut. On its surface at (0, 1, 0), evened out around the hue circle at (1, 0, 0), levelled across lightness at (0, 0, 1). Between the wall and the surface lie the colours those weights can't reach.
 
 The weights never touch hue or lightness. Those stay perceptual at every setting. The weights only decide where the 100 % mark of S sits, so the S slider never changes hue or lightness, and the price of evenness is reach.
 
@@ -81,9 +83,9 @@ S scales colourfulness from grey to a surface c₁(θ, ℓ):
 c = S \cdot c_1(\theta, \ell), \qquad S \in [0, 1]
 ```
 
-c₁ starts from the edge of the sRGB gamut and is lowered by two operations. The weights set their strengths.
+c₁ starts from the edge of the gamut and is lowered by two operations. The weights set their strengths.
 
-**The gamut edge.** c_max(θ, ℓ) is the largest colourfulness at hue θ and lightness ℓ that is still inside sRGB. It is precomputed by bisection on a table: θ in 0.25° steps, and ℓ in steps of 0.1 below 20, 0.5 from 20 to 90, and 0.05 above 90 (1440 × 541 cells). A colour counts as inside sRGB if every linear channel is at least −0.001 times its brightest channel and at most 1.001. This tolerance lets S = 1 reach the edge colours such as pure blue (see [Viewing condition and gamut edge](#viewing-condition-and-gamut-edge)).
+**The gamut edge.** c_max(θ, ℓ) is the largest colourfulness at hue θ and lightness ℓ that is still inside the gamut. It is precomputed by bisection on a table: θ in 0.25° steps, and ℓ in steps of 0.1 below 20, 0.5 from 20 to 90, and 0.05 above 90 (1440 × 541 cells). For Display P3 the 0.05 steps start at 80 (1440 × 721 cells; see [Viewing condition and gamut edge](#viewing-condition-and-gamut-edge)). A colour counts as inside the gamut if every linear channel is at least −0.001 times its brightest channel and at most 1.001. This tolerance lets S = 1 reach the edge colours such as pure blue (see [Viewing condition and gamut edge](#viewing-condition-and-gamut-edge)).
 
 **Evenness across hue,** strength s_θ. c₁ may change around the circle by at most k_θ in log colourfulness per degree. It is computed as a soft lower envelope over all hues θ′ at the same lightness:
 
@@ -91,7 +93,7 @@ c₁ starts from the edge of the sRGB gamut and is lowered by two operations. Th
 \log c_\theta(\theta, \ell) = \operatorname{softmin}_{\theta'} \left[ \log c_{max}(\theta', \ell) + k_\theta\, |\theta - \theta'| \right], \qquad k_\theta = K\,\frac{1 - s_\theta}{s_\theta}
 ```
 
-and then never above the gamut: log c_θ ≤ log c_max. At s_θ = 0, k_θ is infinite and c_θ is the gamut edge, so every hue reaches as far as sRGB allows. At s_θ = 1, k_θ = 0 and c_θ is flat around the circle, at the level of the least colourful hue at that lightness. K = 0.004 per degree (see [Saturation controls](#saturation-controls)).
+and then never above the gamut: log c_θ ≤ log c_max. At s_θ = 0, k_θ is infinite and c_θ is the gamut edge, so every hue reaches as far as the gamut allows. At s_θ = 1, k_θ = 0 and c_θ is flat around the circle, at the level of the least colourful hue at that lightness. K = 0.004 per degree (see [Saturation controls](#saturation-controls)).
 
 **Evenness across lightness,** strength s_ℓ, for each hue. Within ℓ 25–75, let P_top(θ) and P*(θ) be the largest and smallest of c_θ(θ, ℓ) at that hue. c₁ is capped at a level P(θ) between them:
 
@@ -121,7 +123,7 @@ When the other evenness weight is at most ½, this is the plain trade w_H / (w_H
 
 A colour that the current weights can't reach converts to S = 1, the most colourful reachable colour at its hue and lightness. A colour counts as reachable up to S = 1.01: the gamut's narrow peaks at the primaries come out a little above S = 1, because c₁ is interpolated from its table, and they stay reachable.
 
-How much of sRGB the settings reach, measured on sRGB in 64 steps per channel (262'144 colours) with that tolerance:
+How much of the gamut the settings reach, measured on sRGB in 64 steps per channel (262'144 colours) with that tolerance:
 
 | Weights | Share of sRGB reached |
 |---|---|
@@ -134,7 +136,7 @@ How much of sRGB the settings reach, measured on sRGB in 64 steps per channel (2
 | (1, 0, 1) | 11 %, mostly greys, pastels and muted colours |
 
 
-## mHSL to sRGB
+## mHSL to RGB
 
 Given H, S, L and the weights (with c₁ built once per weight setting):
 
@@ -142,13 +144,13 @@ Given H, S, L and the weights (with c₁ built once per weight setting):
 2. **Hue.** θ from H through the Munsell knots, linear between them.
 3. **Lightness.** ℓ is the lightness of the grey with L* = 100 L.
 4. **Colourfulness.** c = S · c₁(θ, ℓ). c₁ is read from its table bilinearly in θ and ℓ. Before interpolating in θ, each cell takes the larger of itself and its neighbour, so that the narrow peaks of the gamut at the primaries, narrower than a cell, aren't flattened.
-5. **Inverse of aLCh26.** (ℓ, c, θ) → XYZ, as in [the inverse](#the-inverse), then XYZ → linear sRGB with the sRGB matrix.
-6. **Rare points outside sRGB.** If the result lies outside sRGB beyond the tolerance (this happens near black and at the peaks of the primaries), c is lowered at the same θ and ℓ by bisection on a factor, keeping the hue within 1°, until it fits. Channels are not clipped one by one, because that would change the hue.
-7. **Output.** Clip to [0, 1] and encode with the sRGB transfer function.
+5. **Inverse of aLCh26.** (ℓ, c, θ) → XYZ, as in [the inverse](#the-inverse), then XYZ → linear RGB with the gamut's matrix.
+6. **Rare points outside the gamut.** If the result lies outside the gamut beyond the tolerance (this happens near black and at the peaks of the primaries), c is lowered at the same θ and ℓ by bisection on a factor, keeping the hue within 1°, until it fits. Channels are not clipped one by one, because that would change the hue.
+7. **Output.** Clip to [0, 1] and encode with the sRGB transfer function, which every gamut here uses.
 
-## sRGB to mHSL
+## RGB to mHSL
 
-1. **Linear light.** Decode the sRGB channels and convert to XYZ.
+1. **Linear light.** Decode the channels with the sRGB transfer function and convert to XYZ with the gamut's matrix.
 2. **aLCh26.** CAM16 J, C, h and M; ℓ by the formula above, c = M, θ the OKLab hue.
 3. **Hue.** H from θ through the Munsell knots.
 4. **Lightness.** L is the L* of the grey with the same ℓ, divided by 100. The few near-white colours whose ℓ lies slightly above white's get L = 1.
@@ -212,8 +214,8 @@ Saturation ramps from S = 1 to grey at L = 0.5, with the correction at strength 
 ### Viewing condition and gamut edge
 
 - **Complete adaptation** makes the display's greys exactly neutral (c = 0) and white exactly ℓ = 100.
-- **The sRGB tolerance.** Rays of constant OKLab hue graze the RGB cube near its edges. For pure blue, the ray leaves sRGB at c = 64.0 and reaches pure blue itself at 71.2. The colours in between lie outside sRGB by at most 0.0007 in one linear channel; clipping changes them by at most ΔE′ 0.08 (colour difference in CAM16-UCS; a just-noticeable difference is about 2). The tolerance lets S = 1 reach the edge colours.
-- **The fine gamut table** (0.25° in hue, read with peak-keeping interpolation) keeps the gamut's narrow peaks at the primaries. With the earlier 1° table, 78.9 % of the colours on the edges of the RGB cube below L = 0.99 were reachable; with the fine table, all of them.
+- **The tolerance.** Rays of constant OKLab hue graze the RGB cube near its edges; every gamut uses the same tolerance. In sRGB, for pure blue, the ray leaves sRGB at c = 64.0 and reaches pure blue itself at 71.2. The colours in between lie outside sRGB by at most 0.0007 in one linear channel; clipping changes them by at most ΔE′ 0.08 (colour difference in CAM16-UCS; a just-noticeable difference is about 2). The tolerance lets S = 1 reach the edge colours.
+- **The fine gamut table** (0.25° in hue, read with peak-keeping interpolation) keeps the gamut's narrow peaks at the primaries. With the earlier 1° table, 78.9 % of the colours on the edges of the RGB cube below L = 0.99 were reachable; with the fine table, 1'522 of 1'536 in 8-bit steps along the edges. The other 14 lie on the edge between yellow and green at ℓ 86–90, where the ridge of the gamut crosses the 0.5 steps of ℓ at a steep angle; they come out at S up to 1.015, just beyond reach. In Display P3 the same happened to more colours, so its table steps by 0.05 from ℓ 80 instead of 90, and then every colour on its cube's edges below L = 0.99 is reachable.
 
 ![The sRGB gamut edge over mHSL hue and lightness](assets/design-gamut-edge.png)
 
@@ -260,15 +262,15 @@ The strengths s_θ and s_ℓ over all weight settings. Evenness across hue is fu
 | Lightness band of the plateau | ℓ 25–75 | [Saturation controls](#saturation-controls) |
 | Soft-minimum temperature τ | 0.01 (log colourfulness) | design choice |
 | White taper | last 0.5 units of ℓ | [Lightness scale](#lightness-scale) |
-| sRGB tolerance | channels ≥ −0.001 × brightest, ≤ 1.001 | [Gamut edge](#viewing-condition-and-gamut-edge) |
+| Gamut tolerance | channels ≥ −0.001 × brightest, ≤ 1.001 | [Gamut edge](#viewing-condition-and-gamut-edge) |
 
 | Table | Size | 
 |---|---|
-| Gamut edge c_max(θ, ℓ) | 1440 × 541 | 
+| Gamut edge c_max(θ, ℓ) | 1440 × 541 (sRGB), 1440 × 721 (Display P3) | 
 | Munsell hue knots | 40 angles | 
 | Grey lightness, ℓ against L* | 2001 points | 
 
-The gamut table depends on aLCh26. It has to be rebuilt whenever the viewing condition changes.
+Each gamut table depends on aLCh26 and on its gamut. It has to be rebuilt whenever the viewing condition changes.
 
 ## References
 

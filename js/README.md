@@ -2,6 +2,18 @@
 
 The mHSL colour space (modulated HSL) and its base space aLCh26 (appearance LCh) as an ES module with no dependencies. Use either the single minified file [mhsl.min.js](./mhsl.min.js), or the source [mhsl.js](./mhsl.js) together with [mhsl-table.js](./mhsl-table.js), its gamut table, which has to sit next to it. Both give exactly the same results. s refers to the sRGB gamut by default; other gamuts, such as Display P3, plug in as modules of their own (see [Gamuts](#gamuts)). What the two spaces are and how they are built is in the [main README](../README.md) and in [colour-space.md](../colour-space.md). The ranges of h, s and l and the meaning of the weights are in [Coordinates and weights](../README.md#coordinates-and-weights).
 
+- [Basic usage](#basic-usage)
+- [Properties](#properties)
+- [Changing the weights](#changing-the-weights)
+- [Reach](#reach)
+- [Gamuts](#gamuts)
+- [Functions](#functions)
+- [Types](#types)
+- [Accuracy and tests](#accuracy-and-tests)
+
+
+# Basic usage
+
 ```js
 import mhsl from './mhsl.min.js';   // or './mhsl.js'
 import p3 from './mhsl-p3.js';      // only for the Display P3 gamut
@@ -187,7 +199,7 @@ The gamut only changes s. h and l mean the same in every gamut, and the weights 
 
 **Inputs.** Hex codes, 8-bit RGB, CSS `rgb()` and `hsl()`, `fromSrgb()` and `fromLinear()` are always read as sRGB, then expressed in the gamut. An sRGB colour keeps its h and l in P3 but has a lower s: pure sRGB red has s 1 in sRGB and 0.82 in P3. Values in the gamut itself go through `mhsl.fromChannels()` or CSS `color(display-p3 r g b)`.
 
-**Outputs.** `channels` and `css` give the colour in its gamut; `srgb`, `linear`, `rgb` and `hex` are always sRGB. A colour outside sRGB isn't clipped channel by channel. It's brought into sRGB at the same hue and lightness, with less colourfulness, and `inSrgb` is `false`. Pure P3 red, `color(display-p3 1 0 0)`, becomes `#ff3025` this way, not `#ff0000`, which would shift its hue and lightness. Together the two give a CSS fallback for screens without P3:
+**Outputs.** `channels` and `css` give the colour in its gamut; `srgb`, `linear`, `rgb` and `hex` are always sRGB. A colour outside sRGB is mapped into sRGB at the same hue and lightness, and `inSrgb` is `false`. Pure P3 red, `color(display-p3 1 0 0)`, becomes `#ff3025` this way, not `#ff0000`, which would shift its hue and lightness. Together the two give a CSS fallback for screens without P3:
 
 ```css
 color: #ff3025;                    /* col.hex */
