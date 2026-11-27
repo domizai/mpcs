@@ -2,8 +2,6 @@
 
 The mHSL colour space (modulated HSL) and its base space aLCh26 (appearance LCh) as an ES module with no dependencies. Use either the single minified file [mhsl.min.js](./mhsl.min.js), or the source [mhsl.js](./mhsl.js) together with [mhsl-table.js](./mhsl-table.js), its gamut table, which has to sit next to it. Both give exactly the same results. s refers to the sRGB gamut by default; other gamuts, such as Display P3, plug in as modules of their own (see [Gamuts](#gamuts)). What the two spaces are and how they are built is in the [main README](../README.md) and in [colour-space.md](../colour-space.md). The ranges of h, s and l and the meaning of the weights are in [Coordinates and weights](../README.md#coordinates-and-weights).
 
-Some examples:
-
 ```js
 import mhsl from './mhsl.min.js';   // or './mhsl.js'
 import p3 from './mhsl-p3.js';      // only for the Display P3 gamut
@@ -208,7 +206,7 @@ A colour that lies outside the new gamut, or beyond what the weights reach there
 
 **The P3 module.** [mhsl-p3.js](./mhsl-p3.js) is 1.39 MB, or about 0.21 MB served compressed (gzip), and its table is decoded the first time it's used, in about 15 ms. Its lightness grid is finer than the sRGB one above l 80 (steps of 0.05 instead of 0.5 up to 90): with the sRGB grid, colours near the edge between yellow and green came out just above s = 1. With the finer grid, every colour on the edges of the P3 cube below l 99 is reachable at the default weights. Its matrix is worked out from the Display P3 primaries and the white of the sRGB matrix, so that greys are the same in both gamuts. It differs from the matrix in the CSS specification by about 10⁻⁴.
 
-**Other gamuts.** [tools/build-gamut.py](./tools/build-gamut.py) builds a gamut module from the gamut's primaries with the Python package, in about 15 s. It holds the primaries of sRGB and Display P3. The module assumes the sRGB transfer curve, which Display P3 shares; a gamut with another curve isn't supported yet.
+**Other gamuts.** [tools/build-gamut.py](./tools/build-gamut.py) builds a gamut module from the gamut's primaries with the Python package, in about 15 s, together with the same table for the [Python package](../py/README.md#gamuts). It holds the primaries of sRGB and Display P3. The module assumes the sRGB transfer curve, which Display P3 shares; a gamut with another curve isn't supported yet.
 
 
 # Functions

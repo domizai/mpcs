@@ -1,4 +1,5 @@
-"""Build the gamut edge of an RGB gamut for mHSL and write it as a gamut module for mhsl.js (prototype).
+"""Build the gamut edge of an RGB gamut for mHSL and write it for mhsl.js (a gamut module) and for the Python package
+(a data file, read by mhsl.gamuts).
 
 For each OKLab hue θ (0.25° steps) and aLCh26 lightness ℓ (the grid of the sRGB table), c_max(θ, ℓ) is the largest
 colourfulness whose colour still lies inside the gamut, found by bisection with the Python package's aLCh26, and
@@ -9,7 +10,7 @@ The gamut's linear RGB to XYZ matrix is worked out from its primaries and the wh
 (0.9505, 1, 1.089), so that equal channels are the same grey in every gamut and the greys keep c = 0.
 
 Usage (from the repository root):
-    uv run --project py python js/tools/build-gamut.py display-p3        # writes js/mhsl-p3.js
+    uv run --project py python js/tools/build-gamut.py display-p3        # js/mhsl-p3.js, py/.../gamut_display-p3.npz
     uv run --project py python js/tools/build-gamut.py srgb --check      # compares with the shipped sRGB table
 """
 from __future__ import annotations
@@ -158,7 +159,12 @@ def main():
         return
 
     split = split_region(th, el)
-    lo, hi, b64 = encode(cmax)
+    # both implementations get the same values: stored as float32 for Python, and encoded from those for JS
+    cmax32 = cmax.astype(np.float32)
+    data = ROOT / "py" / "src" / "mhsl" / "data" / f"gamut_{args.gamut}.npz"
+    np.savez_compressed(data, theta=theta, ell=ell, cmax=cmax32, rgb_to_xyz=m, split=np.array(split))
+    print(f"wrote {data.relative_to(ROOT)}: {data.stat().st_size / 1e6:.2f} MB")
+    lo, hi, b64 = encode(cmax32.astype(np.float64))
     name = args.gamut
     out = ROOT / "js" / MODULES[name]
     out.write_text(

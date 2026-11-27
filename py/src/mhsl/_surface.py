@@ -12,27 +12,27 @@ from importlib import resources
 import numpy as np
 
 from . import alch26
+from . import gamuts
 
 K = 0.004            # evenness across hue: largest change of log c₁ per degree at strength 0 -> ∞ ... 1 -> 0
 TAU = 0.01           # soft-minimum temperature, in log colourfulness
 TOP_TAPER = 0.5      # ℓ units below white over which c₁ falls to 0, so that L = 1 is white
 BAND = (25.0, 75.0)  # lightness band of the plateau
-# Where rays of constant hue and lightness leave sRGB and come back in, near the blue primary: OKLab hue from, to,
-# and lightness up to. Found in the gamut table by glsl/tools/build-tables.py, which checks this value. There a
-# colour just outside sRGB is fitted in by bisection, whose result can lie on the inner stretch.
-SPLIT = (263.5, 264.5, 31.0)
 
 
 def _data(name):
     return resources.files("mhsl").joinpath("data", name)
 
 
-with _data("gamut_srgb.npz").open("rb") as f:
-    _d = np.load(f)
-    THETA = np.asarray(_d["theta"], float)           # 0, 0.25, … 359.75
-    ELL = np.asarray(_d["ell"], float)
-    CMAX = np.asarray(_d["cmax"], float)             # (θ, ℓ): largest colourfulness inside sRGB
-DTH = float(THETA[1] - THETA[0])
+# The sRGB gamut table, for the tools that read it directly; the conversions take each gamut's own (mhsl.gamuts).
+THETA = gamuts.srgb.theta                           # 0, 0.25, … 359.75
+ELL = gamuts.srgb.ell
+CMAX = gamuts.srgb.cmax                             # (θ, ℓ): largest colourfulness inside sRGB
+DTH = gamuts.srgb.dth
+# Where rays of constant hue and lightness leave sRGB and come back in, near the blue primary: OKLab hue from, to,
+# and lightness up to. Found in the gamut table by glsl/tools/build-tables.py, which checks this value. There a
+# colour just outside sRGB is fitted in by bisection, whose result can lie on the inner stretch.
+SPLIT = gamuts.srgb.split
 
 # Munsell hue knots: OKLab hue angle -> H, piecewise linear and periodic
 _k = json.loads(_data("munsell_hue.json").read_text())
@@ -70,7 +70,7 @@ def L_of_ell(ell):
 
 
 # ---------------------------------------------------------------------------- weights
-DEFAULT_WEIGHTS = (0, 1, 0)   # chroma only: S = 1 is the sRGB edge, every colour is reachable
+DEFAULT_WEIGHTS = (0, 1, 0)   # chroma only: S = 1 is the gamut edge, every colour is reachable
 
 
 def normalise_weights(w):
@@ -106,11 +106,12 @@ def _window_lse(U, kappa, W):
     return G.reshape(nb * W, m)[:n]
 
 
-def _hue_envelope(logc, s):
-    """Soft lower envelope over hue with slope limit k = K (1 − s) / s per degree (circular, exact)."""
+def _hue_envelope(logc, s, dth=None):
+    """Soft lower envelope over hue with slope limit k = K (1 − s) / s per degree (circular, exact); dth is the hue
+    step of the table (that of sRGB if None)."""
     n = logc.shape[0]
     h = n // 2                                        # half circle in table steps; the opposite point once
-    kappa = K * (1 - s) / s * DTH / TAU               # decay per table step, in units of τ
+    kappa = K * (1 - s) / s * (DTH if dth is None else dth) / TAU   # decay per table step, in units of τ
     u = -logc / TAU
     fwd = _window_lse(np.concatenate([u[n - h:], u]), kappa, h + 1)[h:]          # t = 0 … h behind
     ur = u[(-np.arange(n)) % n]                                                    # reversed
@@ -125,12 +126,13 @@ def _softmin2(a, b):
 
 
 @lru_cache(maxsize=32)
-def _surface(key):
+def _surface(key, gamut):
     s_th, s_l = strengths(np.array(key))
-    cmax = CMAX.copy()
+    ELL = gamut.ell
+    cmax = gamut.cmax.copy()
     cmax[:, 0] = 0.0
     logc = np.log(np.maximum(cmax, 1e-6))
-    log_ct = logc if s_th <= 0 else _hue_envelope(logc, s_th)
+    log_ct = logc if s_th <= 0 else _hue_envelope(logc, s_th, gamut.dth)
     if s_l > 0:
         band = (ELL >= BAND[0]) & (ELL <= BAND[1])
         lo, hi = log_ct[:, band].min(1), log_ct[:, band].max(1)
@@ -147,15 +149,18 @@ def _surface(key):
     return lookup
 
 
-def surface(weights):
-    """The S = 1 lookup table c₁(θ, ℓ) for a weight setting (built once per setting, then cached)."""
-    return _surface(tuple(np.round(normalise_weights(weights), 12)))
+def surface(weights, gamut=None):
+    """The S = 1 lookup table c₁(θ, ℓ) for a weight setting in a gamut, sRGB if None (built once per setting and
+    gamut, then cached)."""
+    return _surface(tuple(np.round(normalise_weights(weights), 12)), gamuts.check(gamut))
 
 
-def c1_at(table, theta, ell):
-    """Bilinear lookup of c₁ at OKLab hue θ (degrees) and lightness ℓ."""
+def c1_at(table, theta, ell, gamut=None):
+    """Bilinear lookup of c₁ at OKLab hue θ (degrees) and lightness ℓ, in the table of a gamut (sRGB if None)."""
+    gamut = gamuts.check(gamut)
+    ELL = gamut.ell
     n = table.shape[0]
-    t = (np.asarray(theta, float) % 360) / DTH
+    t = (np.asarray(theta, float) % 360) / gamut.dth
     e = np.clip(np.asarray(ell, float), 0, 100)
     i0 = np.floor(t).astype(int) % n
     i1 = (i0 + 1) % n
