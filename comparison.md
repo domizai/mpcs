@@ -72,9 +72,9 @@ At S = 0.25, HCT, HSLuv and mHSL (0, 1, 0) keep the gamut's peaks even at low sa
 
 ## Saturation–lightness field
 
-![Saturation–lightness fields at H = 238/360 for HSL, Okhsl, HCT, HSLuv, mHSL at three weight settings and HPLuv](assets/saturation-lightness-field.png)
+![Saturation–lightness fields at the hue of pure sRGB blue for HSL, Okhsl, HCT, HSLuv, mHSL at three weight settings and HPLuv](assets/saturation-lightness-field.png)
 
-H = 238/360 of each space's own scale, so the hue differs between spaces. Okhsl, HCT, HSLuv and mHSL (0, 1, 0) reach the gamut edge at every lightness. In mHSL (0, 1, 1), S keeps more of its colourfulness up the page, so the band is softer, and S = 1 still reaches far. HPLuv's S = 1 is the chroma that every hue reaches at that lightness, so at this blue it stops well short of the edge and the whole page stays muted.
+Each space is shown at its own hue of pure sRGB blue, as in the lightness ramps. Okhsl, HCT, HSLuv and mHSL (0, 1, 0) reach the gamut edge at every lightness. In Okhsl and mHSL (0, 1, 0), which share OKLab's hue, the pure blue is only a narrow peak at the edge. HCT and HSLuv reach it in a broader band, but turn lilac towards white. In mHSL (0, 1, 1), S keeps more of its colourfulness up the page, so the peak is gone. HPLuv stops well short of the edge, so the whole page stays muted.
 
 ## Hue–saturation discs
 
