@@ -5,10 +5,17 @@
 Try it on [Shadertoy](https://www.shadertoy.com/view/fffcW2).
 
 ```glsl
-vec3 hsl = vec3(uv.x * 360.0, uv.y, 60.0);           // h, s, l
-vec3 srgb = mhslToSrgb(hsl);                         // weights (hue, chroma, lightness) default to (0, 1, 0)
-vec3 even = mhslToSrgb(hsl, vec3(1.0, 1.0, 0.0));    // a disc at fixed l
-vec3 rgb = mhslToChannels(hsl);                      // the same in mhsl.glsl, Display P3 in mhsl-p3.glsl
+// h, s, l
+vec3 hsl = vec3(uv.x * 360.0, uv.y, 60.0); 
+
+// weights (hue, chroma, lightness) default to (0, 1, 0)
+vec3 srgb = mhslToSrgb(hsl); 
+
+// a disc at fixed l
+vec3 even = mhslToSrgb(hsl, vec3(1.0, 1.0, 0.0)); 
+
+// the same in mhsl.glsl, Display P3 in mhsl-p3.glsl
+vec3 rgb = mhslToChannels(hsl); 
 ```
 
 # Functions

@@ -1,6 +1,6 @@
 # mHSL JavaScript module
 
-The mHSL colour space (modulated HSL) and its base space aLCh26 (appearance LCh) as an ES module with no dependencies. Use either the single minified file [mhsl.min.js](./mhsl.min.js), or the source [mhsl.js](./mhsl.js) together with [mhsl-table.js](./mhsl-table.js), its gamut table, which has to sit next to it. Both give exactly the same results. s refers to the sRGB gamut by default; other gamuts, such as Display P3, plug in as modules of their own (see [Gamuts](#gamuts)). What the two spaces are and how they are built is in the [main README](../README.md) and in [colour-space.md](../colour-space.md). The ranges of h, s and l and the meaning of the weights are in [Coordinates and weights](../README.md#coordinates-and-weights).
+The mHSL colour space (modulated HSL) and its base space aLCh26 (appearance LCh) as an ES module with no dependencies. Use either the single minified file [mhsl.min.js](./mhsl.min.js), or the source [mhsl.js](./mhsl.js) together with [mhsl-table.js](./mhsl-table.js), its gamut table, which has to sit next to it. Both give exactly the same results. s refers to the sRGB gamut by default. Other gamuts, such as Display P3, plug in as modules of their own (see [Gamuts](#gamuts)). What the two spaces are and how they are built is in the [main README](../README.md) and in [colour-space.md](../colour-space.md). The ranges of h, s and l and the meaning of the weights are in [Coordinates and weights](../README.md#coordinates-and-weights).
 
 - [Basic usage](#basic-usage)
 - [Properties](#properties)
@@ -15,40 +15,37 @@ The mHSL colour space (modulated HSL) and its base space aLCh26 (appearance LCh)
 # Basic usage
 
 ```js
-import mhsl from './mhsl.min.js';   // or './mhsl.js'
-import p3 from './mhsl-p3.js';      // only for the Display P3 gamut
+import mhsl from './mhsl.min.js';
 
-let col = mhsl({ h: 238, s: 1, l: 50 });               // weights [hue, chroma, lightness] default to [0, 1, 0]
+let col = mhsl({ h: 238, s: 1, l: 50 }); 
 col = mhsl({ h: 238, s: 1, l: 50 }, [1, 0, 0]);
-col.value;   // { h: 238, s: 1, l: 50 }
-col.hex;     // '#3780a6'
-col.rgb;     // { r: 55, g: 128, b: 166 }
-col.srgb;    // { r: 0.216, g: 0.501, b: 0.652 }
-col.linear;  // { r: 0.038, g: 0.215, b: 0.383 }
-col.alch;    // { l: 39.57, c: 30.92, h: 235.07 }, the aLCh26 coordinates
+// weights [hue, chroma, lightness] default to [0, 1, 0]
+
+col.value;  // { h: 238, s: 1, l: 50 }
+col.hex;    // '#3780a6'
+col.rgb;    // { r: 55, g: 128, b: 166 }
+col.srgb;   // { r: 0.216, g: 0.501, b: 0.652 }
+col.linear; // { r: 0.038, g: 0.215, b: 0.383 }
+col.alch;   // { l: 39.57, c: 30.92, h: 235.07 }
 
 // change lightness
 col = col.with({ l: 30 });
 
-// the same colour if the new weights reach it (reachable is true),
-// otherwise the most colourful one they reach at its hue and lightness
+// the same colour if the new weights reach 
+// it (reachable is true), otherwise the most 
+// colourful one at its hue and lightness
 col = col.reweight([1, 1, 0]);
 
 // Supported input formats
 col = mhsl('#0000ff');
 col = mhsl('rgb(0, 0, 255)');
-col = mhsl('hsl(240, 100%, 50%)');   // read as classic HSL, the way a browser reads it
+col = mhsl('hsl(240, 100%, 50%)'); // classic HSL
 col = mhsl({ r: 0, g: 0, b: 255 });
 col = mhsl([0, 0, 255]);
 
 // fromSrgb is the only way in for 0–1 values.
 col = mhsl.fromSrgb([1, 0, 1]);
-col.reachable;   // false if the weights can't reach the colour, see Reach below
-
-// s = 1 on the edge of Display P3 instead of sRGB, see Gamuts below
-col = mhsl({ h: 30, s: 1, l: 60 }, [0, 1, 0], { gamut: p3 });
-col.css;     // 'color(display-p3 0.8532 0.42 0)'
-col.hex;     // '#e06b00', brought into sRGB
+col.reachable; // false if the weights can't reach the colour, see Reach below
 ```
 
 For TypeScript and editor hints, copy [mhsl.d.ts](./mhsl.d.ts) next to it, and [mhsl-p3.d.ts](./mhsl-p3.d.ts) with the P3 module.
@@ -141,16 +138,19 @@ Any other key than `h`, `s`, `l`, `weights` and `gamut` in `with()` throws an er
 There are two ways to change a colour's weights, and they keep different things. `with({ weights })` keeps the coordinates, so the colour changes. `reweight(…)` keeps the colour, so s changes, while h and l stay the same:
 
 ```js
-const col = mhsl({ h: 238, s: 0.5, l: 50 });   // default weights [0, 1, 0]
-col.hex;     // '#5a7c91'
+// default weights [0, 1, 0]
+const col = mhsl({ h: 238, s: 0.5, l: 50 }); 
+col.hex; // '#5a7c91'
 
-const a = col.with({ weights: [1, 0, 0] });    // keep the coordinates
-a.value;     // { h: 238, s: 0.5, l: 50 }
-a.hex;       // '#617b8b', another colour
+// keep the coordinates
+const a = col.with({ weights: [1, 0, 0] });    
+a.value; // { h: 238, s: 0.5, l: 50 }
+a.hex;   // '#617b8b', another colour
 
-const b = col.reweight([1, 0, 0]);             // keep the colour
-b.value;     // { h: 238, s: 0.611, l: 50 }
-b.hex;       // '#5a7c91', the same colour
+// keep the colour
+const b = col.reweight([1, 0, 0]);             
+b.value; // { h: 238, s: 0.611, l: 50 }
+b.hex;   // '#5a7c91', the same colour
 ```
 
 Use `with({ weights })` when the weights are a setting, as in a picker: the sliders stay where they are and the colour follows the new weights. Use `reweight()` when the colour is given, for example as a hex code, and you want its coordinates under other weights. `reweight()` keeps the colour only if the new weights reach it; if not, the colour moves (see [Reach](#reach)).
@@ -163,18 +163,22 @@ The weights trade evenness for reach: at the default [0, 1, 0] every colour of t
 A colour is always what its coordinates and weights describe. If the weights can't reach the input, the colour moves to s = 1 at the same hue and lightness, the most colourful colour these weights allow there, and `reachable` is `false`:
 
 ```js
-const blue = mhsl('#0000ff');        // pure blue, default weights [0, 1, 0]
-blue.reachable;   // true
-blue.value;       // { h: 257.1, s: 1, l: 34.2 }
-blue.hex;         // '#0000ff'
+// pure blue, default weights [0, 1, 0]
+const blue = mhsl('#0000ff'); 
+blue.reachable; // true
+blue.value;     // { h: 257.1, s: 1, l: 34.2 }
+blue.hex;       // '#0000ff'
 
-const even = blue.reweight([1, 0, 1]);   // even across hue and lightness
-even.reachable;   // false: pure blue would need s = 2.97
-even.value;       // { h: 257.1, s: 1, l: 34.2 }
-even.hex;         // '#3d5078', a muted blue
+// even across hue and lightness
+const even = blue.reweight([1, 0, 1]);   
+even.reachable; // false: pure blue would need s = 2.97
+even.value;     // { h: 257.1, s: 1, l: 34.2 }
+even.hex;       // '#3d5078', a muted blue
 
-even.with({ l: 30 }).hex;          // '#35466b', a darker version of it
-even.reweight([0, 1, 0]).hex;      // '#3d5078', the move is not undone
+// '#35466b', a darker version of it
+even.with({ l: 30 }).hex;          
+// '#3d5078', the move is not undone
+even.reweight([0, 1, 0]).hex;      
 ```
 
 To keep the original colour, keep the original object. With `{ clamp: false }`, the function `fromSrgb` shows how far out of reach a colour is: it returns s > 1 for such colours.
@@ -189,10 +193,10 @@ import mhsl from './mhsl.js';
 import p3 from './mhsl-p3.js';
 
 const col = mhsl({ h: 30, s: 1, l: 60 }, [0, 1, 0], { gamut: p3 });
-col.channels;   // { r: 0.853, g: 0.42, b: 0 }, Display P3
-col.css;        // 'color(display-p3 0.8532 0.42 0)'
-col.inSrgb;     // false
-col.hex;        // '#e06b00', brought into sRGB
+col.channels; // { r: 0.853, g: 0.42, b: 0 }, Display P3
+col.css;      // 'color(display-p3 0.8532 0.42 0)'
+col.inSrgb;   // false
+col.hex;      // '#e06b00', brought into sRGB
 ```
 
 The gamut only changes s. h and l mean the same in every gamut, and the weights work the same way, relative to the gamut's edge.
@@ -202,16 +206,19 @@ The gamut only changes s. h and l mean the same in every gamut, and the weights 
 **Outputs.** `channels` and `css` give the colour in its gamut; `srgb`, `linear`, `rgb` and `hex` are always sRGB. A colour outside sRGB is mapped into sRGB at the same hue and lightness, and `inSrgb` is `false`. Pure P3 red, `color(display-p3 1 0 0)`, becomes `#ff3025` this way, not `#ff0000`, which would shift its hue and lightness. Together the two give a CSS fallback for screens without P3:
 
 ```css
-color: #ff3025;                    /* col.hex */
-color: color(display-p3 1 0 0);    /* col.css */
+color: #ff3025;                 /* col.hex */
+color: color(display-p3 1 0 0); /* col.css */
 ```
 
 **Changing the gamut** works like [changing the weights](#changing-the-weights): `with({ gamut })` keeps the coordinates, `regamut()` keeps the colour.
 
 ```js
-const col = mhsl('#3780a6');      // sRGB, { h: 237.5, s: 0.82, l: 50.1 }
-col.regamut(p3).value;            // { h: 237.5, s: 0.674, l: 50.1 }, the same colour
-col.with({ gamut: p3 }).hex;      // '#0082b4', the same coordinates, another colour
+// sRGB, { h: 237.5, s: 0.82, l: 50.1 }
+const col = mhsl('#3780a6'); 
+// { h: 237.5, s: 0.674, l: 50.1 }, the same colour
+col.regamut(p3).value;        
+// '#0082b4', the same coordinates, another colour
+col.with({ gamut: p3 }).hex;  
 ```
 
 A colour that lies outside the new gamut, or beyond what the weights reach there, moves to s = 1 at the same hue and lightness, as in [Reach](#reach). The gamut always goes in the options: a bare `p3` as the third argument throws an error, so that the mistake doesn't silently fall back to sRGB.
@@ -300,13 +307,19 @@ parseSrgb(text: string): Rgb | null
 The signatures above use these names. They're the same as in [mhsl.d.ts](./mhsl.d.ts).
 
 ```ts
-type Hsl = { h: number; s: number; l: number };              // h 0–360, s 0–1, l 0–100
-type Weights = [h: number, c: number, l: number];            // hue, chroma, lightness, each 0–1
-type Alch = { l: number; c: number; h: number };             // aLCh26
-type Rgb = [r: number, g: number, b: number];                // sRGB, linear light or RGB of a gamut, 0–1
+// h 0–360, s 0–1, l 0–100
+type Hsl = { h: number; s: number; l: number };        
+// hue, chroma, lightness, each 0–1
+type Weights = [h: number, c: number, l: number];      
+// aLCh26
+type Alch = { l: number; c: number; h: number };       
+// sRGB, linear light or RGB of a gamut, 0–1
+type Rgb = [r: number, g: number, b: number];          
 type Channels = { r: number; g: number; b: number };
-type Options = { gamut?: Gamut };                             // the gamut s refers to, sRGB if left out
-type Gamut = { name: string; rgbToXyz: number[][]; … };       // mhsl.srgb, or a module such as mhsl-p3.js
+// the gamut s refers to, sRGB if left out
+type Options = { gamut?: Gamut };                       
+// mhsl.srgb, or a module such as mhsl-p3.js
+type Gamut = { name: string; rgbToXyz: number[][]; … }; 
 ```
 
 

@@ -1,6 +1,6 @@
 # mHSL for Python
 
-The mHSL colour space (modulated HSL) and its base space aLCh26 (appearance LCh) as a Python package. It depends only on NumPy. s refers to the sRGB gamut by default; other gamuts, such as Display P3, come with the package (see [Gamuts](#gamuts)). What the two spaces are and how they are built is in the [main README](../README.md) and in [colour-space.md](../colour-space.md); the ranges of h, s and l and the meaning of the weights are in [Coordinates and weights](../README.md#coordinates-and-weights).
+The mHSL colour space (modulated HSL) and its base space aLCh26 (appearance LCh) as a Python package. It depends only on NumPy. s refers to the sRGB gamut by default. Other gamuts, such as Display P3, come with the package (see [Gamuts](#gamuts)). What the two spaces are and how they are built is in the [main README](../README.md) and in [colour-space.md](../colour-space.md). The ranges of h, s and l and the meaning of the weights are in [Coordinates and weights](../README.md#coordinates-and-weights).
 
 ```python
 import mhsl
@@ -8,12 +8,12 @@ import mhsl
 # weights (hue, chroma, lightness) default to (0, 1, 0)
 col = mhsl.color(h=238, s=1.0, l=50)
 col = mhsl.color(h=238, s=1.0, l=50, weights=(1, 0, 0))
-col.value    # Hsl(h=238.0, s=1.0, l=50.0)
-col.hex      # '#3780a6'
-col.rgb      # (55, 128, 166)
-col.srgb     # (0.216, 0.501, 0.652)
-col.linear   # (0.038, 0.215, 0.383)
-col.alch     # Alch(l=…, c=…, h=…), the aLCh26 coordinates
+col.value  # Hsl(h=238.0, s=1.0, l=50.0)
+col.hex    # '#3780a6'
+col.rgb    # (55, 128, 166)
+col.srgb   # (0.216, 0.501, 0.652)
+col.linear # (0.038, 0.215, 0.383)
+col.alch   # Alch(l=…, c=…, h=…), the aLCh26 coordinates
 
 col = col.replace(l=30) # change coordinates
 # under other weights: the same colour if they reach it, otherwise the
@@ -23,7 +23,7 @@ col = col.reweight((1, 1, 0))
 # supported input formats
 col = mhsl.color("#0000ff")
 col = mhsl.color("rgb(0, 0, 255)")
-col = mhsl.color("hsl(240, 100%, 50%)") # read as classic HSL
+col = mhsl.color("hsl(240, 100%, 50%)") # classic HSL
 col = mhsl.color([0, 0, 255])
 col = mhsl.color({"h": 238, "s": 1.0, "l": 50})
 
@@ -35,8 +35,8 @@ col.reachable
 # s = 1 on the edge of Display P3 instead of sRGB, see Gamuts below
 from mhsl.gamuts import p3
 col = mhsl.color(h=30, s=1.0, l=60, gamut=p3)
-col.css      # 'color(display-p3 0.8532 0.42 0)'
-col.hex      # '#e06b00', brought into sRGB
+col.css # 'color(display-p3 0.8532 0.42 0)'
+col.hex # '#e06b00', brought into sRGB
 ```
 
 Install it from this folder, with [uv](https://docs.astral.sh/uv/) or pip:
@@ -51,36 +51,42 @@ uv pip install ./py
 
 ```python
 mhsl.color(h=…, s=…, l=…, weights=None, gamut=None) -> Color
-mhsl.from_srgb(srgb, weights=None, *, gamut=None) -> Color     # gamma-encoded sRGB, 0–1
-mhsl.from_linear(linear, weights=None, *, gamut=None) -> Color # linear-light sRGB, 0–1
-mhsl.from_rgb(rgb, weights=None, *, gamut=None) -> Color       # 8-bit, 0–255
-mhsl.from_hex(code, weights=None, *, gamut=None) -> Color      # '#rrggbb' or '#rgb', the # optional
+# gamma-encoded sRGB, 0–1
+mhsl.from_srgb(srgb, weights=None, *, gamut=None) -> Color 
+# linear-light sRGB, 0–1    
+mhsl.from_linear(linear, weights=None, *, gamut=None) -> Color 
+# 8-bit, 0–255
+mhsl.from_rgb(rgb, weights=None, *, gamut=None) -> Color     
+ # '#rrggbb' or '#rgb', the # optional  
+mhsl.from_hex(code, weights=None, *, gamut=None) -> Color     
 # rgb() with 0–255 channels, hsl() as classic HSL, color(srgb r g b),
 # or color(display-p3 r g b) with gamut=p3
 mhsl.from_css(css, weights=None, *, gamut=None) -> Color
-mhsl.from_channels(channels, weights=None, *, gamut=None) -> Color   # gamma-encoded RGB of the gamut, 0–1
+ # gamma-encoded RGB of the gamut, 0–1
+mhsl.from_channels(channels, weights=None, *, gamut=None) -> Color  
 ```
 
 sRGB is the standard RGB (red, green, blue) colour space of most displays. A colour never changes once made. Each of its forms is worked out the first time it's read, and a colour made from RGB, sRGB or a hex code keeps those exact values, as long as its weights reach it (see [Reach](#reach)). The default weights (0, 1, 0) reach every colour of the gamut. `channels` and `css` give the colour in its own gamut; `srgb`, `linear`, `rgb` and `hex` are always sRGB. In the sRGB gamut, both describe the same values.
 
 ```python
-color.value      # Hsl(h, s, l) under the colour's weights
-color.weights    # (hue, chroma, lightness)
-color.gamut      # the gamut whose edge s refers to: mhsl.gamuts.srgb, or another such as mhsl.gamuts.p3
-color.channels   # gamma-encoded RGB of the colour's gamut, 0–1, unrounded
-color.css        # '#rrggbb' for sRGB, 'color(display-p3 r g b)' for Display P3; also what str(color) gives
-color.in_srgb    # False if the colour lies outside sRGB, only possible in a wider gamut
-color.rgb        # 8-bit sRGB, 0–255
-color.srgb       # gamma-encoded sRGB, 0–1, unrounded
-color.linear     # linear-light sRGB, 0–1
-color.hex        # '#rrggbb', sRGB
-color.alch       # Alch(l, c, h): aLCh26 lightness, colourfulness and hue
-color.reachable  # False if the input lay beyond what the weights reach in the gamut
+color.value     # Hsl(h, s, l) under the colour's weights
+color.weights   # (hue, chroma, lightness)
+color.gamut     # the gamut whose edge s refers to: mhsl.gamuts.srgb, or another such as mhsl.gamuts.p3
+color.channels  # gamma-encoded RGB of the colour's gamut, 0–1, unrounded
+color.css       # '#rrggbb' for sRGB, 'color(display-p3 r g b)' for Display P3; also what str(color) gives
+color.in_srgb   # False if the colour lies outside sRGB, only possible in a wider gamut
+color.rgb       # 8-bit sRGB, 0–255
+color.srgb      # gamma-encoded sRGB, 0–1, unrounded
+color.linear    # linear-light sRGB, 0–1
+color.hex       # '#rrggbb', sRGB
+color.alch      # Alch(l, c, h): aLCh26 lightness, colourfulness an hue
+color.reachable # False if the input lay beyond what the weights reach in the gamut
 
-# a new colour with some coordinates (or the weights, or the gamut) changed
+# a new colour with some coordinates 
+# (or the weights, or the gamut) changed
 color.replace(h=None, s=None, l=None, weights=None, gamut=None)
-color.reweight(weights)   # the same colour, expressed under other weights
-color.regamut(gamut)      # the same colour, expressed in another gamut
+color.reweight(weights) # the same colour, expressed under other weights
+color.regamut(gamut)    # the same colour, expressed in another gamut
 ```
 
 
@@ -89,16 +95,16 @@ color.regamut(gamut)      # the same colour, expressed in another gamut
 There are two ways to change a colour's weights, and they keep different things. `replace(weights=…)` keeps the coordinates, so the colour changes. `reweight(…)` keeps the colour, so s changes, while h and l stay the same:
 
 ```python
-col = mhsl.color(h=238, s=0.5, l=50)    # default weights (0, 1, 0)
-col.hex      # '#5a7c91'
+col = mhsl.color(h=238, s=0.5, l=50) # default weights (0, 1, 0)
+col.hex # '#5a7c91'
 
-a = col.replace(weights=(1, 0, 0))      # keep the coordinates
-a.value      # Hsl(h=238.0, s=0.5, l=50.0)
-a.hex        # '#617b8b', another colour
+a = col.replace(weights=(1, 0, 0)) # keep the coordinates
+a.value # Hsl(h=238.0, s=0.5, l=50.0)
+a.hex   # '#617b8b', another colour
 
-b = col.reweight((1, 0, 0))             # keep the colour
-b.value      # Hsl(h=238.0, s=0.611, l=50.0)
-b.hex        # '#5a7c91', the same colour
+b = col.reweight((1, 0, 0)) # keep the colour
+b.value # Hsl(h=238.0, s=0.611, l=50.0)
+b.hex   # '#5a7c91', the same colour
 ```
 
 Use `replace(weights=…)` when the weights are a setting, as in a picker: the sliders stay where they are and the colour follows the new weights. Use `reweight()` when the colour is given, for example as a hex code, and you want its coordinates under other weights. `reweight()` keeps the colour only if the new weights reach it; if not, the colour moves (see [Reach](#reach)).
@@ -111,18 +117,18 @@ The weights trade evenness for reach: at the default (0, 1, 0) every colour of t
 A colour is always what its coordinates and weights describe. If the weights can't reach the input, the colour moves to s = 1 at the same hue and lightness, the most colourful colour these weights allow there, and `reachable` is `False`:
 
 ```python
-blue = mhsl.from_srgb([0, 0, 1])   # pure blue, default weights (0, 1, 0)
-blue.reachable     # True
-blue.value         # Hsl(h=257.1, s=1.0, l=34.2)
-blue.hex           # '#0000ff'
+blue = mhsl.from_srgb([0, 0, 1]) # pure blue, default weights (0, 1, 0) 
+blue.reachable # True
+blue.value     # Hsl(h=257.1, s=1.0, l=34.2)
+blue.hex       # '#0000ff'
 
-even = blue.reweight((1, 0, 1))    # even across hue and lightness
-even.reachable     # False: pure blue would need s = 2.97
-even.value         # Hsl(h=257.1, s=1.0, l=34.2)
-even.hex           # '#3d5078', a muted blue
+even = blue.reweight((1, 0, 1)) # even across hue and lightness
+even.reachable # False: pure blue would need s = 2.97
+even.value     # Hsl(h=257.1, s=1.0, l=34.2)
+even.hex       # '#3d5078', a muted blue
 
-even.replace(l=30).hex             # '#35466b', a darker version of it
-even.reweight((0, 1, 0)).hex       # '#3d5078', the move is not undone
+even.replace(l=30).hex       # '#35466b', a darker version of it
+even.reweight((0, 1, 0)).hex # '#3d5078', the move is not undone
 ```
 
 To keep the original colour, keep the original object. With clamping turned off, the array functions show how far out of reach a colour is: `mx.from_srgb(rgb, weights, clamp=False)` returns s > 1 for such colours.
@@ -137,10 +143,10 @@ import mhsl
 from mhsl.gamuts import p3
 
 col = mhsl.color(h=30, s=1.0, l=60, weights=(0, 1, 0), gamut=p3)
-col.channels   # (0.853, 0.42, 0.0), Display P3
-col.css        # 'color(display-p3 0.8532 0.42 0)'
-col.in_srgb    # False
-col.hex        # '#e06b00', brought into sRGB
+col.channels # (0.853, 0.42, 0.0), Display P3
+col.css      # 'color(display-p3 0.8532 0.42 0)'
+col.in_srgb  # False
+col.hex      # '#e06b00', brought into sRGB
 ```
 
 The gamut only changes s. h and l mean the same in every gamut, and the weights work the same way, relative to the gamut's edge.
@@ -150,16 +156,19 @@ The gamut only changes s. h and l mean the same in every gamut, and the weights 
 **Outputs.** `channels` and `css` give the colour in its gamut; `srgb`, `linear`, `rgb` and `hex` are always sRGB. A colour outside sRGB isn't clipped channel by channel. It's brought into sRGB at the same hue and lightness, with less colourfulness, and `in_srgb` is `False`. Pure P3 red, `color(display-p3 1 0 0)`, becomes `#ff3025` this way, not `#ff0000`, which would shift its hue and lightness. Together the two give a CSS fallback for screens without P3:
 
 ```css
-color: #ff3025;                    /* col.hex */
-color: color(display-p3 1 0 0);    /* col.css */
+color: #ff3025;                 /* col.hex */
+color: color(display-p3 1 0 0); /* col.css */
 ```
 
 **Changing the gamut** works like [changing the weights](#changing-the-weights): `replace(gamut=…)` keeps the coordinates, `regamut()` keeps the colour.
 
 ```python
-col = mhsl.color("#3780a6")       # sRGB, Hsl(h=237.5, s=0.82, l=50.1)
-col.regamut(p3).value             # Hsl(h=237.5, s=0.674, l=50.1), the same colour
-col.replace(gamut=p3).hex         # '#0082b4', the same coordinates, another colour
+# sRGB, Hsl(h=237.5, s=0.82, l=50.1)
+col = mhsl.color("#3780a6")      
+# Hsl(h=237.5, s=0.674, l=50.1), the same colour 
+col.regamut(p3).value             
+# '#0082b4', the same coordinates, another colour
+col.replace(gamut=p3).hex         
 ```
 
 A colour that lies outside the new gamut, or beyond what the weights reach there, moves to s = 1 at the same hue and lightness, as in [Reach](#reach). `gamut` is a keyword-only argument everywhere, and anything that isn't a `Gamut` raises `TypeError`.
@@ -176,13 +185,20 @@ A colour that lies outside the new gamut, or beyond what the weights reach there
 ```python
 from mhsl import array as mx
 
-mx.to_srgb(h, s, l, weights=(0, 1, 0), *, gamut=None)     # -> (..., 3) gamma-encoded sRGB
-mx.to_linear(h, s, l, weights=(0, 1, 0), *, gamut=None)   # -> (..., 3) linear-light sRGB
-mx.to_channels(h, s, l, weights=(0, 1, 0), *, gamut=None) # -> (..., 3) gamma-encoded RGB of the gamut
+mx.to_srgb(h, s, l, weights=(0, 1, 0), *, gamut=None)     
+# -> (..., 3) gamma-encoded sRGB
+
+mx.to_linear(h, s, l, weights=(0, 1, 0), *, gamut=None)   
+# -> (..., 3) linear-light sRGB
+
+mx.to_channels(h, s, l, weights=(0, 1, 0), *, gamut=None) 
+# -> (..., 3) gamma-encoded RGB of the gamut
 # -> (h, s, l); greys give h 0 and s 0
+
 mx.from_srgb(srgb, weights=(0, 1, 0), clamp=True, *, gamut=None)
 mx.from_linear(linear, weights=(0, 1, 0), clamp=True, *, gamut=None)
 mx.from_channels(channels, weights=(0, 1, 0), clamp=True, *, gamut=None)
+
 # the sRGB transfer function and its inverse
 mx.decode(srgb), mx.encode(linear)
 ```
@@ -197,10 +213,13 @@ With `clamp=False`, s may exceed 1 for colours beyond what the weights reach. Th
 ```python
 from mhsl import alch26
 
-l, c, h = alch26.from_xyz(xyz)      # CIE XYZ, white Y = 1, D65
-xyz = alch26.to_xyz(l, c, h)        # NaN where no real colour has these coordinates
+# CIE XYZ, white Y = 1, D65
+l, c, h = alch26.from_xyz(xyz)      
+# NaN where no real colour has these coordinates
+xyz = alch26.to_xyz(l, c, h)        
 l, c, h = alch26.from_linear(rgb)
-rgb = alch26.to_linear(l, c, h)     # unclipped: values outside 0–1 lie outside sRGB
+# unclipped: values outside 0–1 lie outside sRGB
+rgb = alch26.to_linear(l, c, h)     
 ```
 
 
