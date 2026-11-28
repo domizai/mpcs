@@ -80,7 +80,7 @@ c₁ starts from the edge of the gamut and is lowered by two operations. The wei
 **Evenness across hue,** strength s_θ. c₁ may change around the circle by at most k_θ in log colourfulness per degree. It is computed as a soft lower envelope over all hues θ′ at the same lightness:
 
 ```math
-\log c_\theta(\theta, \ell) = \operatorname{softmin}_{\theta'} \left[ \log c_{max}(\theta', \ell) + k_\theta\, |\theta - \theta'| \right], \qquad k_\theta = K\,\frac{1 - s_\theta}{s_\theta}
+\log c_\theta(\theta, \ell) = \mathrm{softmin}_{\theta'} \left[ \log c_{max}(\theta', \ell) + k_\theta\, |\theta - \theta'| \right], \qquad k_\theta = K\,\frac{1 - s_\theta}{s_\theta}
 ```
 
 and then never above the gamut: log c_θ ≤ log c_max. At s_θ = 0, k_θ is infinite and c_θ is the gamut edge, so every hue reaches as far as the gamut allows. At s_θ = 1, k_θ = 0 and c_θ is flat around the circle, at the level of the least colourful hue at that lightness. K = 0.004 per degree (see [Saturation controls](#saturation-controls)).
@@ -88,7 +88,7 @@ and then never above the gamut: log c_θ ≤ log c_max. At s_θ = 0, k_θ is inf
 **Evenness across lightness,** strength s_ℓ, for each hue. Within ℓ 25–75, let P_top(θ) and P*(θ) be the largest and smallest of c_θ(θ, ℓ) at that hue. c₁ is capped at a level P(θ) between them:
 
 ```math
-\log P(\theta) = (1 - s_\ell)\,\log P_{top}(\theta) + s_\ell\,\log P^{*}(\theta), \qquad \log c_1 = \operatorname{softmin}\left(\log c_\theta,\ \log P(\theta)\right)
+\log P(\theta) = (1 - s_\ell)\,\log P_{top}(\theta) + s_\ell\,\log P^{*}(\theta), \qquad \log c_1 = \mathrm{softmin}\left(\log c_\theta,\ \log P(\theta)\right)
 ```
 
 At s_ℓ = 0 the cap has no effect. At s_ℓ = 1, S = 1 means the same colourfulness for that hue over the whole middle of the lightness range. Strictly constant colourfulness at every lightness is impossible, because the gamut narrows to a point at black and white.
@@ -96,7 +96,7 @@ At s_ℓ = 0 the cap has no effect. At s_ℓ = 1, S = 1 means the same colourful
 The soft minimum, with temperature τ = 0.01 in log colourfulness, keeps c₁ smooth where two limits meet. It never exceeds the hard minimum:
 
 ```math
-\operatorname{softmin}(x_i) = \min_i x_i - \tau \log \sum_i e^{-(x_i - \min_j x_j)/\tau}
+\mathrm{softmin}(x_i) = \min_i x_i - \tau \log \sum_i e^{-(x_i - \min_j x_j)/\tau}
 ```
 
 **White at the top.** So that L = 1 is white at every H and S, not a pale tint, c₁ is multiplied by a smoothstep that falls from 1 to 0 over the last 0.5 units of ℓ below 100.
