@@ -19,7 +19,7 @@ This document defines aLCh26 (appearance LCh, version 2026) and mHSL (modulated 
 
 ## aLCh26
 
-aLCh26 is CAM16 (Li et al. 2017) at one reference viewing condition, with the hue angle taken from OKLab. aLCh26 is fixed and has no weights, it describes every colour by its lightness ℓ, colourfulness c and hue angle θ. Its colourfulness c is absolute, the same quantity at every hue and lightness, so aLCh26 is not bounded by any gamut.
+aLCh26 is CAM16 (Li et al. 2017) at one reference viewing condition, with the hue angle taken from OKLab. Lightness and colourfulness come from CAM16, which models how light and colourful a colour looks under a given viewing condition. OKLab doesn't. aLCh26 is fixed and has no weights, it describes every colour by its lightness ℓ, colourfulness c and hue angle θ. Its colourfulness c is absolute, the same quantity at every hue and lightness, so aLCh26 is not bounded by any gamut.
 
 | Viewing condition | Value |
 |---|---|
