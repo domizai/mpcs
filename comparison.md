@@ -109,7 +109,7 @@ HPLuv varies the least in size, followed by mHSL (1, 1, 1) and (1, 1, 0). All th
 
 ![Lightness ramps from black to white at S = 1, six hues](assets/lightness-ramps.png)
 
-Each ramp runs from black to white at full saturation, at the hue of the same pure sRGB colour. Each space reaches that hue at its own angle. HSL puts the pure colour in the middle of every ramp. HSLuv, Okhsl and HCT put it at its own lightness. mHSL (0, 0, 1) gives smooth ramps. HPLuv's ramps are smooth too, but paler.
+Each ramp runs from black to white at full saturation, at the hue of the same pure sRGB colour. Each space reaches that hue at its own angle. HSL puts the pure colour in the middle of every ramp. HSLuv, Okhsl, HCT and mHSL (0, 1, 0) put it at its own lightness. mHSL (0, 0, 1) gives smooth ramps. HPLuv's ramps are smooth too, but paler.
 
 ## Saturation ramps
 
