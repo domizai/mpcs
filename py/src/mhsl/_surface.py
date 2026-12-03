@@ -70,7 +70,7 @@ def L_of_ell(ell):
 
 
 # ---------------------------------------------------------------------------- weights
-DEFAULT_WEIGHTS = (0, 1, 0)   # chroma only: S = 1 is the gamut edge, every colour is reachable
+DEFAULT_WEIGHTS = (0, 1, 0)   # chroma only: S = 1 is the gamut edge
 
 
 def normalise_weights(w):

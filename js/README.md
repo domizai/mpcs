@@ -80,7 +80,7 @@ mhsl.fromCss(css: string, weights?: Weights, options?: Options): Color
 mhsl.fromChannels(channels: Channels | number[], weights?: Weights, options?: Options): Color
 ```
 
-sRGB is the standard RGB (red, green, blue) colour space of most displays. A colour never changes once made. Each of its forms is worked out the first time it's read, and a colour made from RGB, sRGB or a hex code keeps those exact values, as long as its weights reach it (see [Reach](#reach)). The default weights [0, 1, 0] reach every colour of the gamut. `channels` and `css` give the colour in its own gamut; `srgb`, `linear`, `rgb` and `hex` are always sRGB. In the sRGB gamut, both describe the same values.
+sRGB is the standard RGB (red, green, blue) colour space of most displays. A colour never changes once made. Each of its forms is worked out the first time it's read, and a colour made from RGB, sRGB or a hex code keeps those exact values, as long as its weights reach it (see [Reach](#reach)). `channels` and `css` give the colour in its own gamut; `srgb`, `linear`, `rgb` and `hex` are always sRGB. In the sRGB gamut, both describe the same values.
 
 ```ts
 // mHSL coordinates under the colour's weights
@@ -158,7 +158,7 @@ Use `with({ weights })` when the weights are a setting, as in a picker: the slid
 
 # Reach
 
-The weights trade evenness for reach: at the default [0, 1, 0] every colour of the gamut is reachable, under other weights fewer. How much each setting reaches, and why, is in [Weights and reach](../README.md#weights-and-reach) in the main README.
+The weights trade evenness for reach. How much each setting reaches, and why, is in [Weights and reach](../README.md#weights-and-reach) in the main README.
 
 A colour is always what its coordinates and weights describe. If the weights can't reach the input, the colour moves to s = 1 at the same hue and lightness, the most colourful colour these weights allow there, and `reachable` is `false`:
 

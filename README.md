@@ -20,7 +20,7 @@ Try the [mHSL colour picker](https://domizai.github.io/mpcs/), with palettes, vi
 
 Colour pickers make you choose between two flaws. HSL is always in gamut but ignores perception. Perceptual spaces get lightness and hue right, but make a trade-off for you. Spaces with absolute chroma keep colourfulness even, but many of their coordinates lie outside the screen's gamut and have to be clipped or mapped back. HSLuv and Okhsl stay in gamut by putting S = 1 at the gamut edge, and since that edge is lopsided, the same S means very different colourfulness from hue to hue. HPLuv stays in gamut and evens out colourfulness, so it reaches only pale colours. mHSL lets you make that trade-off yourself. No earlier colour space makes this adjustable.
 
-Hue and lightness can follow perception inside any gamut. Saturation can't. A gamut's edge is irregular, so saturation either fills the gamut or means the same colourfulness everywhere, never both. mHSL makes this a choice: **three weights (H, C, L)** decide whether saturation stays even across hue, even across lightness, or reaches the whole gamut. mHSL offers perceptual lightness, perceptually spaced hue, and adjustable saturation. Every coordinate lies inside the gamut and converts reliably to RGB and back.
+Hue and lightness can follow perception inside any gamut. Saturation can't. A gamut's edge is irregular, so saturation either fills the gamut or means the same colourfulness everywhere, never both. mHSL makes this a choice: **three weights (H, C, L)** decide whether saturation stays even across hue, even across lightness, or reaches the gamut edge. mHSL offers perceptual lightness, perceptually spaced hue, and adjustable saturation. Every coordinate lies inside the gamut and converts reliably to RGB and back.
 
 # Coordinates
 
@@ -55,7 +55,7 @@ The weights are a triple (H, C, L): hue, chroma, lightness. Each is in [0, 1]. O
 
 | What you work with | Weights | What S = 1 means | Picker |
 |---|---|---|---|
-| Saturation | (0, 1, 0) | edge of the gamut, every colour is reachable | Saturation ramp for a single hue |
+| Saturation | (0, 1, 0) | edge of the gamut | Saturation ramp for a single hue |
 | Hue | (1, 0, 0) | perceptually even across hue | Hue circle at fixed S and L |
 | Lightness | (0, 0, 1) | perceptually even across L for that hue | Lightness ramp for a single hue |
 | Hue and lightness | (1, 0, 1) | same colourfulness everywhere the gamut allows | Hue-lightness field at fixed S |

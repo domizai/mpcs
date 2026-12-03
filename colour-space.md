@@ -111,7 +111,7 @@ When the other evenness weight is at most ½, this is the plain trade w_H / (w_H
 
 ### Reach
 
-A colour that the current weights can't reach converts to S = 1. A colour counts as reachable up to S = 1.01: the gamut's narrow peaks at the primaries come out a little above S = 1, because c₁ is interpolated from its table, and they stay reachable. See table below of how much of the gamut the settings reach, measured on sRGB in 64 steps per channel (262'144 colours) with that tolerance:
+A colour that the current weights can't reach converts to S = 1. A colour counts as reachable up to S = 1.01: the gamut's ridges come out a little above S = 1, because c₁ is interpolated from its table, and they stay reachable. See table below of how much of the gamut the settings reach, measured on sRGB in 64 steps per channel (262'144 colours) with that tolerance:
 
 | Weights | Share of sRGB reached |
 |---|---|
@@ -130,9 +130,9 @@ Given H, S, L and the weights (with c₁ built once per weight setting):
 1. **Clamp.** S and L to [0, 1]; H is periodic.
 2. **Hue.** θ from H through the Munsell knots, linear between them.
 3. **Lightness.** ℓ is the lightness of the grey with L* = 100 L.
-4. **Colourfulness.** c = S · c₁(θ, ℓ). c₁ is read from its table bilinearly in θ and ℓ. Before interpolating in θ, each cell takes the larger of itself and its neighbour, so that the narrow peaks of the gamut at the primaries, narrower than a cell, aren't flattened.
+4. **Colourfulness.** c = S · c₁(θ, ℓ). c₁ is read from its table bilinearly in θ and ℓ. Before interpolating in θ, each cell takes the larger of itself and its neighbour, so that the narrow peaks of the gamut at the primaries, narrower than a cell, aren't flattened. Within one cell of the six corners (red, yellow, green, cyan, blue, magenta), c₁ is raised by what the table falls short of the corner, wherever S = 1 touches the gamut there, so that S = 1 reaches each corner exactly.
 5. **Inverse of aLCh26.** (ℓ, c, θ) → XYZ, as in [the inverse](#the-inverse), then XYZ → linear RGB with the gamut's matrix.
-6. **Rare points outside the gamut.** If the result lies outside the gamut beyond the tolerance (this happens near black and at the peaks of the primaries), c is lowered at the same θ and ℓ by bisection on a factor, keeping the hue within 1°, until it fits. Channels are not clipped one by one, because that would change the hue.
+6. **Rare points outside the gamut.** If the result lies outside the gamut beyond the tolerance (this happens near black and next to the corners), c is lowered at the same θ and ℓ by bisection on a factor, keeping the hue within 1°, until it fits. Channels are not clipped one by one, because that would change the hue.
 7. **Output.** Clip to [0, 1] and encode with the sRGB transfer function, which every gamut here uses.
 
 ## RGB to mHSL
@@ -197,7 +197,7 @@ OKLab's hue stays more constant than CAM16's on all three constant-hue data sets
 ### Gamut edge
 
 - **The tolerance.** Rays of constant OKLab hue graze the RGB cube near its edges; every gamut uses the same tolerance. In sRGB, for pure blue, the ray leaves sRGB at c = 64.0 and reaches pure blue itself at 71.2. The colours in between lie outside sRGB by at most 0.0007 in one linear channel; clipping changes them by at most ΔE′ 0.08 (colour difference in CAM16-UCS; a just-noticeable difference is about 2). The tolerance lets S = 1 reach the edge colours.
-- **The fine gamut table** (0.25° in hue, read with peak-keeping interpolation) keeps the gamut's narrow peaks at the primaries. Of the colours on the edges of the RGB cube below L = 0.99, in 8-bit steps, 1'522 of 1'536 are reachable. The other 14 lie on the edge between yellow and green at ℓ 86–90, where the ridge of the gamut crosses the 0.5 steps of ℓ at a steep angle; they come out at S up to 1.015, just beyond reach. In Display P3 the same happened to more colours, so its table steps by 0.05 from ℓ 80 instead of 90, and then every colour on its cube's edges below L = 0.99 is reachable.
+- **The fine gamut table** (0.25° in hue, read with peak-keeping interpolation) keeps the gamut's narrow peaks at the primaries, and the corner correction (step 4 of [mHSL to RGB](#mhsl-to-rgb)) makes the six corners exact. Of the colours on the edges of the RGB cube below L = 0.99, in 8-bit steps, 1'522 of 1'536 are reachable. The other 14 lie on the edge between yellow and green at ℓ 86–90, where the ridge of the gamut crosses the 0.5 steps of ℓ at a steep angle; they come out at S up to 1.015, just beyond reach. In Display P3 the same happened to more colours, so its table steps by 0.05 from ℓ 80 instead of 90, and then every colour on its cube's edges below L = 0.99 is reachable.
 
 ![The sRGB gamut edge over mHSL hue and lightness](assets/design-gamut-edge.png)
 

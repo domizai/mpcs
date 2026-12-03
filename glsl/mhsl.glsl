@@ -903,8 +903,8 @@ vec3 mhslToGamutLinear(vec3 hsl, vec3 weights) {
   float ell = mhslEllOfL(hsl.z);
   vec2 hs = vec2(theta, 1.0);
   float c = clamp(hsl.y, 0.0, 1.0) * mhslC1(theta, ell, weights, hs);
-  // Usually the colour itself. For the rare points just outside the gamut (near black, at the peaks of
-  // the primaries, and on the sRGB edge, which the table found with a rounded matrix) the libraries lower
+  // Usually the colour itself. For the rare points just outside the gamut (near black, next to the
+  // corners, and on the sRGB edge, which the table found with a rounded matrix) the libraries lower
   // the colourfulness at the same hue and lightness until the colour fits and keeps its hue.
   c = mhslGamutEdge(ell, theta, c, c, hs, true);
   vec3 lin = MHSL_XYZ_TO_RGB * mhslCam16Inverse(ell, c, c > 1e-9 ? hs.x : theta);

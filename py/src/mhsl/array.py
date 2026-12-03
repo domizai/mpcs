@@ -132,7 +132,7 @@ def _linear_in(h, s, l, weights, g):
     c = S * sf.c1_of(weights, th, ell, g)
     xyz, hj, sl = alch26._solve(ell, c, th)
     lin = xyz @ g.xyz_to_rgb.T
-    # points just outside the gamut (near black, at the peaks of the primaries, and on the sRGB edge, which the
+    # points just outside the gamut (near black, next to the corners, and on the sRGB edge, which the
     # table holds as found with a rounded matrix): lower the colourfulness at the same hue and lightness until the
     # colour fits and keeps its hue, instead of clipping channels
     bad = ~_in_gamut(lin)

@@ -472,7 +472,7 @@ function envelopeColumn(g, j, s, out) {
   }
 }
 
-/** Default weights: chroma only, so S = 1 is the gamut edge and every colour is reachable. */
+/** Default weights: chroma only, so S = 1 is the gamut edge. */
 const DEFAULT_WEIGHTS = [0, 1, 0];
 
 /** Weights [h, c, l] (hue, chroma, lightness), each 0–1, normalised to sum 1; all zero counts as equal. */
@@ -716,7 +716,7 @@ function linearInGamut({ h, s, l }, weights) {
   const theta = thetaOfHue(h / 360);
   const c = clamp(s, 0, 1) * c1Of(surface(weights), theta, ell);
   linearOf(ell, c, theta);
-  // rare points outside the gamut (near black, at the peaks of the primaries, and on the sRGB edge, which the
+  // rare points outside the gamut (near black, next to the corners, and on the sRGB edge, which the
   // table holds as found with a rounded matrix): lower the colourfulness at the same hue and lightness until the
   // colour fits and keeps its hue, instead of clipping channels
   if (!inGamutLin()) fitInside(ell, c, theta);

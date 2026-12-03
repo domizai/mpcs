@@ -77,7 +77,7 @@ The libraries read the gamut edge from a table and interpolate it. The shader ha
 - **Fast** (the default): once per colour, exactly at its hue and lightness.
 - **Matching the libraries**: at the six surrounding nodes of the libraries' table, read the way the libraries read it. Choose it with `#define MHSL_MATCH_LIBRARIES 1` before the file. Where s = 1 is the gamut edge, as at the default weights (0, 1, 0), it takes about three times as long.
 
-Where s = 1 lies inside the gamut the two give nearly the same colours. On the gamut edge they differ more, but still far less than anyone can see (see the table below). In sRGB, near the blue primary, where rays of constant hue leave sRGB and come back in, the fast mode also reads the edge from the table's nodes, because there the edge between two nodes can lie on either stretch.
+Where s = 1 lies inside the gamut the two give nearly the same colours. On the gamut edge they differ more, but still far less than anyone can see (see the table below). In sRGB, near the blue primary, where rays of constant hue leave sRGB and come back in, the fast mode also reads the edge from the table's nodes, because there the edge between two nodes can lie on either stretch. It does the same next to the six corners of the gamut, to make them exact as the libraries do.
 
 # Size and speed
 

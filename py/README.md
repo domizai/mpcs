@@ -66,7 +66,7 @@ mhsl.from_css(css, weights=None, *, gamut=None) -> Color
 mhsl.from_channels(channels, weights=None, *, gamut=None) -> Color  
 ```
 
-sRGB is the standard RGB (red, green, blue) colour space of most displays. A colour never changes once made. Each of its forms is worked out the first time it's read, and a colour made from RGB, sRGB or a hex code keeps those exact values, as long as its weights reach it (see [Reach](#reach)). The default weights (0, 1, 0) reach every colour of the gamut. `channels` and `css` give the colour in its own gamut; `srgb`, `linear`, `rgb` and `hex` are always sRGB. In the sRGB gamut, both describe the same values.
+sRGB is the standard RGB (red, green, blue) colour space of most displays. A colour never changes once made. Each of its forms is worked out the first time it's read, and a colour made from RGB, sRGB or a hex code keeps those exact values, as long as its weights reach it (see [Reach](#reach)). `channels` and `css` give the colour in its own gamut; `srgb`, `linear`, `rgb` and `hex` are always sRGB. In the sRGB gamut, both describe the same values.
 
 ```python
 color.value     # Hsl(h, s, l) under the colour's weights
@@ -112,7 +112,7 @@ Use `replace(weights=…)` when the weights are a setting, as in a picker: the s
 
 # Reach
 
-The weights trade evenness for reach: at the default (0, 1, 0) every colour of the gamut is reachable, under other weights fewer. How much each setting reaches, and why, is in [Weights and reach](../README.md#weights-and-reach) in the main README.
+The weights trade evenness for reach. How much each setting reaches, and why, is in [Weights and reach](../README.md#weights-and-reach) in the main README.
 
 A colour is always what its coordinates and weights describe. If the weights can't reach the input, the colour moves to s = 1 at the same hue and lightness, the most colourful colour these weights allow there, and `reachable` is `False`:
 
@@ -225,7 +225,7 @@ rgb = alch26.to_linear(l, c, h)
 
 # Accuracy
 
-The tests compare the package with reference values from the implementation mHSL was developed with (`tests/data/golden.npz`). It matches them to within 10⁻⁶ in s and h and 10⁻⁹ in l. Its sRGB output differs by at most 2 × 10⁻⁴, because the package inverts the sRGB matrix exactly, while the reference values used the rounded inverse from the sRGB standard (IEC 61966-2-1, of the International Electrotechnical Commission). With it, and with the hue of CAM16 solved to 10⁻¹⁰°, a round trip from sRGB to mHSL and back returns every colour the weights reach to within 2 × 10⁻¹¹. In Display P3, the package and the JavaScript module agree to within 2 × 10⁻⁴ in RGB and 10⁻⁴ in s. Run the tests with:
+The tests compare the package with reference values from the implementation mHSL was developed with (`tests/data/golden.npz`). It matches them to within 10⁻⁶ in s and h and 10⁻⁹ in l, except for s at the six corners of the gamut, which the package makes exact. Its sRGB output differs by at most 2 × 10⁻⁴, because the package inverts the sRGB matrix exactly, while the reference values used the rounded inverse from the sRGB standard (IEC 61966-2-1, of the International Electrotechnical Commission). With it, and with the hue of CAM16 solved to 10⁻¹⁰°, a round trip from sRGB to mHSL and back returns every colour the weights reach to within 2 × 10⁻¹¹. In Display P3, the package and the JavaScript module agree to within 2 × 10⁻⁴ in RGB and 10⁻⁴ in s. Run the tests with:
 
 ```bash
 cd py && uv run --group dev pytest
