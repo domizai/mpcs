@@ -13,6 +13,8 @@ computed per pixel, all derived from the package's gamut table of each gamut (mh
             0 (band0, at every hue of the gamut table), ½ and 1, for the lightness weight
   split     where rays of constant hue and lightness leave the gamut and come back in (in sRGB near the
             blue primary, in Display P3 nowhere)
+  corners   the six corners of the gamut on the S = 1 surface and how much the libraries' table falls
+            short of each, for the corner correction
 
 Usage (from the repository root):
     uv run --project py python glsl/tools/build-tables.py          # rewrite both files
@@ -242,6 +244,15 @@ def generate(g) -> str:
            "// lightness up to; none if empty), found in the gamut table. There the shader finds the edge by",
            "// bisection, as the table was made, since bisection can land on the far stretch.",
            f"const vec3 MHSL_SPLIT = {vec3(split)};",
+           "",
+           "// The six corners of the gamut on the S = 1 surface (red, yellow, green, cyan, blue, magenta): OKLab",
+           "// hue, lightness, the lightness step of the libraries' table there, and how much colourfulness the",
+           "// table falls short of the corner by (mhsl._surface.c1_of).",
+           f"const float MHSL_CORNER_TOUCH = {f(sf.CORNER_TOUCH)};",
+           "const vec4 MHSL_CORNER[6] = vec4[6](",
+           *[f"  vec4({f(t)}, {f(e)}, {f(s)}, {f(d)}){',' if k < 5 else ''}"
+             for k, (t, e, s, d) in enumerate(zip(*sf._corners(g)))],
+           ");",
            END]
     return "\n".join(out)
 

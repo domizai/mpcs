@@ -6,6 +6,8 @@
 //   Round trip: 8-bit sRGB to mHSL and back, all in the shader, for the colours the weights reach.
 //   Continuity: s = 1 as the hue strength sweeps from 0 to 1, judged on the largest step between
 //   neighbouring settings against the libraries' largest step.
+//   Corners: at the default weights, s = 1 at the h and l of red, yellow, green, cyan, blue and magenta
+//   (from mhsl.js) gives them exactly, and they come back at s = 1.
 
 import { toChannels, fromChannels } from '../../js/mhsl.js';
 import p3 from '../../js/mhsl-p3.js';
@@ -47,16 +49,26 @@ const SWEEP = { steps: 64, hues: 60, ls: 9, lightness: [0, 0.5] };
 const sweepInput = (x) => ({ h: (x % SWEEP.hues) * 6, s: 1, l: 10 + Math.floor(x / SWEEP.hues) * 10 });
 const sweepWeights = (k, lightness) => [k / SWEEP.steps, 1 - k / SWEEP.steps, lightness];
 
+// The corners: their RGB, and their h and l in mhsl.js, passed to the shader as uniforms.
+const CORNERS = [[1, 0, 0], [1, 1, 0], [0, 1, 0], [0, 1, 1], [0, 0, 1], [1, 0, 1]];
+const cornerHsl = () => CORNERS.map((rgb) => refFrom(rgb, [0, 1, 0]));
+
 // One fragment shader for all the tests, chosen by uKind, so that each mode compiles the library once
 // and calls mhslToSrgb and mhslFromSrgb from one place each (phones take seconds per compile). The
 // plane that is timed has a shader of its own (PLANE).
-const KINDS = { forward: 0, inverse: 1, roundTrip: 3, sweep: 4 };
+const KINDS = { forward: 0, inverse: 1, roundTrip: 3, sweep: 4, corners: 5 };
 const MAIN = `
 uniform int uKind;
+uniform vec3 uCorner[6];
 void main() {
   ivec2 p = ivec2(gl_FragCoord.xy);
   vec3 w = uWeights;
   vec3 hsl;
+  if (uKind == 5) {                        // corners: s = 1 at their h and l, then s of their RGB
+    vec3 rgb = vec3(p.x == 0 || p.x == 1 || p.x == 5, p.x >= 1 && p.x <= 3, p.x >= 3 && p.x <= 5);
+    o = vec4(p.y == 0 ? ${GAMUT.to}(uCorner[p.x], w) : ${GAMUT.from}(rgb, w), 1.0);
+    return;
+  }
   if (uKind == 1 || uKind == 3) {          // inverse, round trip: 8-bit sRGB every 15
     hsl = ${GAMUT.from}(vec3(float(p.x % ${INV.n}), float(p.x / ${INV.n}), float(p.y)) * 15.0 / 255.0, w);
   } else if (uKind == 0) {                 // forward grid
@@ -160,6 +172,7 @@ async function createRunner(library) {
     const prog = name === 'plane' ? plane : p;
     gl.useProgram(prog);
     if (prog === p) gl.uniform1i(gl.getUniformLocation(p, 'uKind'), KINDS[name]);
+    if (name === 'corners') gl.uniform3fv(gl.getUniformLocation(p, 'uCorner'), cornerHsl().flatMap(({ h, l }) => [h, 1, l]));
     gl.uniform3f(gl.getUniformLocation(prog, 'uWeights'), ...weights);
     return prog;
   };
@@ -346,6 +359,19 @@ async function testSweep({ run }, lightness) {
   return { step, libStep, de };
 }
 
+// The corners at the default weights: the largest channel difference of s = 1 at their h and l from
+// the corners themselves, and the smallest s they come back with.
+async function testCorners({ run }) {
+  const { out } = await run('corners', [0, 1, 0], 6, 2);
+  let max = 0, s = 1, worst = null;
+  for (let x = 0; x < 6; x++) {
+    const d = Math.max(...[0, 1, 2].map((i) => Math.abs(out[4 * x + i] - CORNERS[x][i])));
+    if (d > max) { max = d; worst = CORNERS[x]; }
+    s = Math.min(s, out[4 * (6 + x) + 1]);
+  }
+  return { max, s, worst };
+}
+
 const cls = (ok) => (ok ? 'pass' : 'fail');
 const fmt255 = (x) => `${(x * 255).toFixed(2)}/255`;
 
@@ -395,6 +421,12 @@ async function main() {
       console.log(JSON.stringify({ mode: mode.name, sweep: lightness, ...r }));
       summary.push(`sweep (s,1-s,${lightness}) step ${r.step.toFixed(2)} lib ${r.libStep.toFixed(2)} dE ${r.de.toFixed(2)}`);
     }
+    status(`${mode.name}: the corners…`);
+    const corners = await testCorners(runner);
+    const cornersPass = corners.max <= 0.5 / 255 && corners.s >= 0.999;
+    modePass &&= cornersPass;
+    console.log(JSON.stringify({ mode: mode.name, corners }));
+    summary.push(`corners: largest difference ${fmt255(corners.max)}, smallest s ${corners.s.toFixed(5)}`);
     runner.dispose();
     allPass &&= modePass;
     summary.push(modePass ? 'PASS' : 'FAIL');
@@ -409,7 +441,8 @@ async function main() {
       <tr><th>Hue strength s from 0 to 1</th><th>Largest step, shader</th><th>libraries</th><th>Largest ΔE × 100 from the libraries</th></tr>
       ${sweepRows.join('\n')}
     </table>
-    <p>Steps in ΔE × 100 between neighbouring settings, s every 1/${SWEEP.steps}, at s = 1 on ${SWEEP.hues * SWEEP.ls} colours. A pass needs the shader's largest step to stay within 1.5 times the libraries'.</p>`);
+    <p>Steps in ΔE × 100 between neighbouring settings, s every 1/${SWEEP.steps}, at s = 1 on ${SWEEP.hues * SWEEP.ls} colours. A pass needs the shader's largest step to stay within 1.5 times the libraries'.</p>
+    <p class="${cls(cornersPass)}">Corners at (0, 1, 0): s = 1 at their h and l differs from them by at most ${fmt255(corners.max)}${corners.worst ? ` (at ${corners.worst.join(', ')})` : ''}, and they come back with s ${corners.s.toFixed(5)} or more. A pass needs at most 0.5/255 and s 0.999.</p>`);
   }
   document.getElementById('results').innerHTML = `
     <p class="${cls(allPass)}" id="verdict">${GAMUT.file} (${GAMUT.name}): ${allPass ? 'All tests pass.' : 'Some tests fail.'}</p>
