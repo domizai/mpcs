@@ -23,9 +23,9 @@ def test_p3_default_weights_keep_every_p3_colour():
         col = mhsl.from_channels(v, gamut=p3)
         assert col.reachable, v
         assert col.channels == tuple(float(x) for x in v)
-        # the narrow peaks at the primaries come out a little above s = 1, as in sRGB; rebuilt from the coordinates
-        # only colours up to s = 1 come back exactly (white within 1e-4, as in sRGB)
-        if float(mx.from_channels(np.array(v, float), (0, 1, 0), False, gamut=p3)[1]) > 1:
+        # rebuilt from the coordinates, only colours up to s = 1 come back exactly (white within 1e-4, as in sRGB);
+        # the corners lie at s = 1
+        if float(mx.from_channels(np.array(v, float), (0, 1, 0), False, gamut=p3)[1]) > 1 + 1e-9:
             continue
         back = mhsl.color(col.value, gamut=p3).channels
         assert np.allclose(back, v, atol=1e-4), v

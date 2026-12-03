@@ -26,13 +26,27 @@ test('P3: the default weights keep every P3 colour', () => {
     const col = mhsl.fromChannels(v, undefined, P3);
     assert.ok(col.reachable, String(v));
     assert.deepEqual(col.channels, { r: v[0], g: v[1], b: v[2] });
-    // the narrow peaks at the primaries come out a little above s = 1, as in sRGB; rebuilt from the coordinates
-    // only colours up to s = 1 come back exactly
-    if (fromChannels(v, [0, 1, 0], { ...P3, clamp: false }).s > 1) continue;
+    // rebuilt from the coordinates, only colours up to s = 1 come back exactly; the corners lie at s = 1
+    if (fromChannels(v, [0, 1, 0], { ...P3, clamp: false }).s > 1 + 1e-9) continue;
     const back = mhsl(col.value, undefined, P3).channels;
     // within 10⁻⁴: white comes back as 0.99993 in blue, in sRGB too, since aLCh26's white (0.95047, 1, 1.08883)
     // and that of the sRGB matrix (0.9505, 1, 1.089) differ in the last digits
     for (const [k, i] of [['r', 0], ['g', 1], ['b', 2]]) assert.ok(close(back[k], v[i], 1e-4), `${v} ${k}`);
+  }
+});
+
+test('the corners lie at s = 1, and s = 1 at their h and l gives them exactly', () => {
+  for (const options of [undefined, P3]) {
+    for (const v of [[1, 0, 0], [1, 1, 0], [0, 1, 0], [0, 1, 1], [0, 0, 1], [1, 0, 1]]) {
+      const { h, s, l } = fromChannels(v, [0, 1, 0], { ...options, clamp: false });
+      assert.ok(close(s, 1, 1e-9), `${v} s ${s}`);
+      const back = toChannels({ h, s: 1, l }, [0, 1, 0], options);
+      for (let i = 0; i < 3; i++) assert.ok(close(back[i], v[i], 1e-9), `${v} ${back}`);
+      const col = mhsl.fromChannels(v, undefined, options);
+      assert.ok(col.reachable);
+      const top = col.with({ s: 1 }).channels;
+      assert.ok(close(top.r, v[0], 1e-9) && close(top.g, v[1], 1e-9) && close(top.b, v[2], 1e-9), `${v}`);
+    }
   }
 });
 
