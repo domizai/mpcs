@@ -43,9 +43,14 @@ def test_to_srgb(k):
 @pytest.mark.parametrize("k", SETTINGS)
 def test_from_srgb(k):
     rgb, ref = G["srgb"], G[f"w{k}_back"]
-    h, s, l = mx.from_srgb(rgb, G[f"w{k}_weights"], clamp=False)
+    w = G[f"w{k}_weights"]
+    h, s, l = mx.from_srgb(rgb, w, clamp=False)
     chrom = np.ptp(rgb, axis=1) > 1e-3
     fin = chrom & np.isfinite(ref[:, 1])
     assert np.abs((h - ref[:, 0] + 180) % 360 - 180)[chrom].max() < 1e-6
-    assert np.abs(s - ref[:, 1])[fin].max() < 1e-6
+    # the reference values read c₁ from the table alone; mhsl makes the gamut's corners exact (sf.c1_of)
+    l_, _, theta = alch26.from_linear(mx.decode(rgb))
+    with np.errstate(divide="ignore", invalid="ignore"):
+        corner = sf.c1_at(sf.surface(w), theta, l_) / sf.c1_of(w, theta, l_)
+    assert np.abs(s - ref[:, 1] * corner)[fin].max() < 1e-6
     assert np.abs(l - ref[:, 2]).max() < 1e-9

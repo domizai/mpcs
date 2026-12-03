@@ -155,6 +155,50 @@ def surface(weights, gamut=None):
     return _surface(tuple(np.round(normalise_weights(weights), 12)), gamuts.check(gamut))
 
 
+CORNER_TOUCH = 0.02  # the corner correction fades in as c₁ rises from 98 % to 100 % of the gamut edge
+
+
+@lru_cache(maxsize=8)
+def _corners(gamut):
+    """The six corners of the gamut that lie on the S = 1 surface (red, yellow, green, cyan, blue, magenta): their
+    OKLab hue, lightness, the lightness step of the table there, and how much colourfulness the table falls short of
+    each corner by."""
+    rgb = np.array([(1, 0, 0), (1, 1, 0), (0, 1, 0), (0, 1, 1), (0, 0, 1), (1, 0, 1)], float)
+    ell, c, theta = alch26.from_xyz(rgb @ gamut.rgb_to_xyz.T)
+    j = np.clip(np.searchsorted(gamut.ell, ell), 1, len(gamut.ell) - 1)
+    step = gamut.ell[j] - gamut.ell[j - 1]
+    short = c - c1_at(surface(DEFAULT_WEIGHTS, gamut), theta, ell, gamut)
+    return theta, ell, step, short
+
+
+def c1_of(weights, theta, ell, gamut=None):
+    """c₁(θ, ℓ) for a weight setting in a gamut (sRGB if None): the table, read bilinearly, with the gamut's six
+    corners made exact. Each corner is a sharp peak of the gamut that falls between the rows and columns of the
+    table, so the bilinear reading cuts its tip off. Within one table cell of a corner, a tent-shaped correction
+    adds what the table falls short by, wherever the surface touches the gamut there, so that S = 1 reaches the
+    corner exactly. Elsewhere, and where the weights keep the surface inside the gamut, it is the table."""
+    gamut = gamuts.check(gamut)
+    theta, ell = np.broadcast_arrays(np.asarray(theta, float), np.asarray(ell, float))
+    c1 = c1_at(surface(weights, gamut), theta, ell, gamut)
+    c_theta, c_ell, c_step, c_short = _corners(gamut)
+    tent = np.zeros(theta.shape)
+    add = np.zeros(theta.shape)
+    for k in range(6):
+        u = np.abs((theta - c_theta[k] + 180) % 360 - 180) / gamut.dth
+        v = np.abs(ell - c_ell[k]) / c_step[k]
+        t = np.clip(1 - u, 0, 1) * np.clip(1 - v, 0, 1)      # the cells of the corners don't overlap
+        tent += t
+        add += t * c_short[k]
+    near = tent > 0
+    if near.any():
+        edge = c1_at(surface(DEFAULT_WEIGHTS, gamut), theta[near], ell[near], gamut)
+        ratio = c1[near] / np.maximum(edge, 1e-9)              # 1 where the surface is the gamut edge
+        touch = np.clip((ratio - (1 - CORNER_TOUCH)) / CORNER_TOUCH, 0, 1)
+        c1 = np.array(c1, float)
+        c1[near] += touch * ratio * add[near]
+    return c1
+
+
 def c1_at(table, theta, ell, gamut=None):
     """Bilinear lookup of c₁ at OKLab hue θ (degrees) and lightness ℓ, in the table of a gamut (sRGB if None)."""
     gamut = gamuts.check(gamut)

@@ -129,7 +129,7 @@ def _linear_in(h, s, l, weights, g):
     shape = h.shape
     H, S, L = h.ravel() / 360, np.clip(s.ravel(), 0, 1), np.clip(l.ravel() / 100, 0, 1)
     ell, th = sf.ell_of_L(L), sf.theta_of_H(H)
-    c = S * sf.c1_at(sf.surface(weights, g), th, ell, g)
+    c = S * sf.c1_of(weights, th, ell, g)
     xyz, hj, sl = alch26._solve(ell, c, th)
     lin = xyz @ g.xyz_to_rgb.T
     # points just outside the gamut (near black, at the peaks of the primaries, and on the sRGB edge, which the
@@ -180,7 +180,7 @@ def _hsl_of(linear, source, weights, g, clamp):
     """(h, s, l) of colours given as linear-light RGB of the gamut `source`, with s relative to the gamut g."""
     linear = np.asarray(linear, float)
     ell, c, th = alch26.from_xyz(linear @ source.rgb_to_xyz.T)
-    c1 = sf.c1_at(sf.surface(weights, g), th, ell, g)
+    c1 = sf.c1_of(weights, th, ell, g)
     grey = (np.ptp(linear, axis=-1) <= 1e-12 * np.maximum(np.max(np.abs(linear), axis=-1), 1)) | (c < 1e-6)
     with np.errstate(divide="ignore", invalid="ignore"):
         S = np.where(grey, 0.0, np.where(c1 > 1e-9, c / np.maximum(c1, 1e-9), np.inf))

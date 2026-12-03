@@ -46,6 +46,19 @@ def test_p3_s1_on_the_p3_edge():
     assert (np.minimum(lin.min(-1), 1 - lin.max(-1)) < 3e-3).all()
 
 
+@pytest.mark.parametrize("gamut", [srgb, p3])
+def test_corners_at_s1(gamut):
+    # red, yellow, green, cyan, blue and magenta lie at s = 1, and s = 1 at their h and l gives them exactly
+    corners = np.array([(1, 0, 0), (1, 1, 0), (0, 1, 0), (0, 1, 1), (0, 0, 1), (1, 0, 1)], float)
+    h, s, l = mx.from_channels(corners, (0, 1, 0), clamp=False, gamut=gamut)
+    assert np.abs(s - 1).max() < 1e-9
+    assert np.abs(mx.to_channels(h, 1.0, l, (0, 1, 0), gamut=gamut) - corners).max() < 1e-9
+    for v in corners:
+        col = mhsl.from_channels(v, gamut=gamut)
+        assert col.reachable and col.value.s == pytest.approx(1.0, abs=1e-9)
+        assert col.replace(s=1).channels == pytest.approx(tuple(v), abs=1e-9)
+
+
 def test_p3_to_srgb_is_srgb_as_the_colour_object():
     rng = np.random.default_rng(3)
     for w in [(0, 1, 0), (1, 1, 1)]:
