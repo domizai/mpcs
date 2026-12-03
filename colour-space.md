@@ -226,13 +226,15 @@ With L = ℓ / 100, equal L steps were uneven on Munsell value. Spacing L like t
 
 ### Saturation controls
 
+The surface S = 1 depends on two evenness operations, across hue and across lightness, and on how the weights set their strengths. Each was chosen so that the strengths act in even, smooth steps.
+
 - **K** is calibrated so that the evenness of the hue circle (least over most colourful hue, in log) rises in equal steps with s_θ, from the gamut's own unevenness at s_θ = 0 to an even circle at s_θ = 1.
 - **The plateau** moves log-linearly from no effect to the least colourful level in ℓ 25–75. It has no constant to calibrate.
 - **The weight mapping** names the quantities the user works with. Both strengths change by at most 0.02 between neighbouring weights 0.01 apart.
 
 ![The two evenness strengths over the triangle of weights](assets/design-weight-strengths.png)
 
-The strengths s_θ and s_ℓ over all weight settings. Evenness across hue is full at the hue corner and stays full along the edge towards lightness as far as (1, 0, 1); evenness across lightness, likewise from the lightness corner. Both are full at (1, 0, 1) and zero at the chroma corner; the balanced setting (1, 1, 1) gets half of each.
+The figure shows how the three weights become the two strengths that the formulas use (see [Saturation and the weights](#saturation-and-the-weights)). The left one shows s_θ, the evenness across hue, and the right one s_ℓ, the evenness across lightness.
 
 ## Constants and tables
 
