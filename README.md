@@ -1,10 +1,10 @@
 # Modulated Perceptual Colour Space
 
-This is a research project on colour spaces for colour pickers that follow perception. It defines two colour spaces:
+This is a research project on colour spaces for colour pickers that follow perception. It defines a colour space and a family of colour spaces built on it:
 
 - **aLCh26** (appearance LCh, version 2026): a device-independent colour space. A hybrid of the lightness and colourfulness of CAM16 and the hue of OKLab.
 
-- **mHSL** (modulated HSL): an HSL-like space for colour pickers, built on aLCh26 and bounded by a gamut. Hue h in degrees (0–360), saturation s from 0 to 1 and lightness l from 0 to 100, plus three weights that decide how saturation behaves across hue, lightness and the gamut.
+- **mHSL** (modulated HSL): a family of HSL-like spaces for colour pickers, built on aLCh26 and bounded by a gamut. Hue h in degrees (0–360), saturation s from 0 to 1 and lightness l from 0 to 100, and three weights that choose the member, by deciding how saturation behaves across hue, lightness and the gamut.
 
 The full definition, with every formula and constant is in [colour-space.md](colour-space.md). How mHSL compares with HSL, HSLuv, HPLuv, Okhsl and HCT is in [comparison.md](comparison.md).
 
