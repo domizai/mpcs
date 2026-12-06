@@ -1,6 +1,6 @@
 # aLCh26 and mHSL
 
-This document defines aLCh26 (appearance LCh, version 2026) and mHSL (modulated HSL): how they are built, how to convert to and from RGB, and why each part is the way it is. What the two spaces are for and how to choose the weights is in the [README](README.md). How mHSL compares with other picker spaces is in [comparison.md](comparison.md).
+This document defines aLCh26 (appearance LCh, version 2026) and mHSL (modulated HSL): how they are built, how to convert to and from RGB, and why each part is the way it is. What the two spaces are for and how to choose the weights is in the [README](README.md). How mHSL compares with other picker spaces is in [comparison.md](comparison.md). Reference values to check an implementation against, for aLCh26 and for mHSL at each named weight setting, are in [reference-values.md](reference-values.md).
 
 - [aLCh26](#alch26)
   - [Lightness ℓ](#lightness-ℓ)
@@ -29,7 +29,7 @@ aLCh26 is CAM16 (Li et al. 2017) at one reference viewing condition, with the hu
 | Surround | average |
 | Adaptation | complete (D = 1, illuminant discounted) |
 
-With complete adaptation, greys of the display have colourfulness exactly 0, and white has lightness exactly 100.
+With complete adaptation, D65 greys have colourfulness exactly 0, and D65 white has lightness exactly 100.
 
 ### Lightness ℓ
 
@@ -75,7 +75,7 @@ c = S \cdot c_1(\theta, \ell), \qquad S \in [0, 1]
 
 c₁ starts from the edge of the gamut and is lowered by two operations. The weights set their strengths.
 
-**The gamut edge.** c_max(θ, ℓ) is the largest colourfulness at hue θ and lightness ℓ that is still inside the gamut. It is precomputed by bisection on a table: θ in 0.25° steps, and ℓ in steps of 0.1 below 20, 0.5 from 20 to 90, and 0.05 above 90 (1440 × 541 cells). For Display P3 the 0.05 steps start at 80 (1440 × 721 cells). A colour counts as inside the gamut if every linear channel is at least −0.001 times its brightest channel and at most 1.001. Why the tolerance and the finer steps: see [Gamut edge](#gamut-edge).
+**The gamut edge.** c_max(θ, ℓ) is the largest colourfulness at hue θ and lightness ℓ that is still inside the gamut. It is precomputed by bisection on a table (an implementation may instead work out the cells it needs when it needs them, by the same bisection): θ in 0.25° steps, and ℓ in steps of 0.1 below 20, 0.5 from 20 to 90, and 0.05 above 90 (1440 × 541 cells). For Display P3 the 0.05 steps start at 80 (1440 × 721 cells). A colour counts as inside the gamut if every linear channel is at least −0.001 times its brightest channel and at most 1.001. Why the tolerance and the finer steps: see [Gamut edge](#gamut-edge).
 
 **Evenness across hue,** strength s_θ. c₁ may change around the circle by at most k_θ in log colourfulness per degree. It is computed as a soft lower envelope over all hues θ′ at the same lightness:
 

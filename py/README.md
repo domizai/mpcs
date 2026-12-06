@@ -1,6 +1,6 @@
 # mHSL for Python
 
-The mHSL colour space (modulated HSL) and its base space aLCh26 (appearance LCh) as a Python package. It depends only on NumPy. s refers to the sRGB gamut by default. Other gamuts, such as Display P3, come with the package (see [Gamuts](#gamuts)). What the two spaces are and how they are built is in the [main README](../README.md) and in [colour-space.md](../colour-space.md). The ranges of h, s and l and the meaning of the weights are in [Coordinates and weights](../README.md#coordinates-and-weights).
+The mHSL colour space (modulated HSL) and its base space aLCh26 (appearance LCh) as a Python package. It depends only on NumPy. s refers to the sRGB gamut by default. Other gamuts, such as Display P3, come with the package (see [Gamuts](#gamuts)). What the two spaces are and how they are built is in the [main README](../README.md) and in [colour-space.md](../colour-space.md).
 
 ```python
 import mhsl
@@ -229,4 +229,10 @@ The tests compare the package with reference values from the implementation mHSL
 
 ```bash
 cd py && uv run --group dev pytest
+```
+
+The package also prints the [reference values](../reference-values.md) of the definition, for checking other implementations against: aLCh26 in both directions, and mHSL in both directions at each named weight setting. [tools/make-reference-values.py](./tools/make-reference-values.py) writes them, with `--check` fails if they are out of date, and the tests run that check:
+
+```bash
+uv run --project py python py/tools/make-reference-values.py
 ```

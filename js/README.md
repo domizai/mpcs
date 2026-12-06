@@ -1,6 +1,6 @@
 # mHSL JavaScript module
 
-The mHSL colour space (modulated HSL) and its base space aLCh26 (appearance LCh) as an ES module with no dependencies. Use either the single minified file [mhsl.min.js](./mhsl.min.js), or the source [mhsl.js](./mhsl.js) together with [mhsl-table.js](./mhsl-table.js), its gamut table, which has to sit next to it. Both give exactly the same results. s refers to the sRGB gamut by default. Other gamuts, such as Display P3, plug in as modules of their own (see [Gamuts](#gamuts)). What the two spaces are and how they are built is in the [main README](../README.md) and in [colour-space.md](../colour-space.md). The ranges of h, s and l and the meaning of the weights are in [Coordinates and weights](../README.md#coordinates-and-weights).
+The mHSL colour space (modulated HSL) and its base space aLCh26 (appearance LCh) as an ES module with no dependencies. Use either the single minified file [mhsl.min.js](./mhsl.min.js), or the source [mhsl.js](./mhsl.js) together with [mhsl-table.js](./mhsl-table.js), its gamut table, which has to sit next to it. Both give exactly the same results. s refers to the sRGB gamut by default. Other gamuts, such as Display P3, plug in as modules of their own (see [Gamuts](#gamuts)). What the two spaces are and how they are built is in the [main README](../README.md) and in [colour-space.md](../colour-space.md).
 
 - [Basic usage](#basic-usage)
 - [Properties](#properties)
@@ -10,6 +10,7 @@ The mHSL colour space (modulated HSL) and its base space aLCh26 (appearance LCh)
 - [Functions](#functions)
 - [Types](#types)
 - [Accuracy and tests](#accuracy-and-tests)
+- [Chroma only, without the table](#chroma-only-without-the-table)
 
 
 # Basic usage
@@ -325,8 +326,29 @@ type Gamut = { name: string; rgbToXyz: number[][]; … };
 
 # Accuracy and tests
 
-The module matches the Python package in [py/](../py/README.md) to within 10⁻³ in s and 5 × 10⁻⁴ in sRGB. A round trip from sRGB to mHSL and back returns every colour the weights reach to within 2 × 10⁻¹¹. The gamut table is stored as 16-bit logarithms, with a relative error of at most 6 × 10⁻⁵, and encoded losslessly as differences from their neighbours. [tools/build-table.py](./tools/build-table.py) writes the table from the Python package's data, [tools/build-gamut.py](./tools/build-gamut.py) writes gamut modules such as [mhsl-p3.js](./mhsl-p3.js), and [tools/make-golden.py](./tools/make-golden.py) writes the reference values the tests compare against. `npm test` first rebuilds `mhsl.min.js` with [esbuild](https://esbuild.github.io/) (`npm run build`), then runs the tests on both files. Run them with:
+The module matches the Python package in [py/](../py/README.md) to within 10⁻³ in s and 5 × 10⁻⁴ in sRGB. A round trip from sRGB to mHSL and back returns every colour the weights reach to within 2 × 10⁻¹¹. The gamut table is stored as 16-bit logarithms, with a relative error of at most 6 × 10⁻⁵, and encoded losslessly as differences from their neighbours. [tools/build-table.py](./tools/build-table.py) writes the table from the Python package's data, [tools/build-gamut.py](./tools/build-gamut.py) writes gamut modules such as [mhsl-p3.js](./mhsl-p3.js), and [tools/make-golden.py](./tools/make-golden.py) writes the reference values the tests compare against. mhsl-chroma.js matches the Python package to within 10⁻⁵ in s. Over 100'000 colours it differs by at most 3 × 10⁻⁶. `npm test` first rebuilds `mhsl.min.js` and `mhsl-chroma.min.js` with [esbuild](https://esbuild.github.io/) (`npm run build`), then runs the tests on all of them. Run them with:
 
 ```bash
 cd js && npm install && npm test
 ```
+
+# Chroma only, without the table
+
+[mhsl-chroma.js](./mhsl-chroma.js) is mHSL with the weights fixed to (0, 1, 0), chroma only, in sRGB. It has no gamut table. When a colour is converted, it works out the few nodes of the table that the colour needs, and keeps them in a small cache. mhsl-chroma.js is smaller than mhsl.js, but slower per colour.
+
+| | mhsl.js | mhsl-chroma.js |
+|---|---|---|
+| Weights | all | (0, 1, 0) only |
+| Gamuts | sRGB, Display P3 | sRGB |
+| Colour object | yes | no, functions only |
+| Size, minified and compressed (gzip) | 169 kB | 5 kB |
+| Performance | – | 50 × slower (2 × in gradients) |
+
+```js
+import { fromSrgb, toSrgb, toHex } from './mhsl-chroma.js';
+
+fromSrgb([0.2, 0.4, 0.6]);              // { h: 251.25, s: 0.75, l: 41.72 }
+toHex(toSrgb({ h: 30, s: 1, l: 60 }));  // '#e06b00'
+```
+
+It has `toLinear()`, `toSrgb()`, `fromLinear()` and `fromSrgb()` without the weights, the aLCh26 functions, `decode()`, `encode()`, `toHex()`, `to8bit()`, and `gamutEdge(ell, theta)`, the sRGB gamut edge at an aLCh26 lightness and OKLab hue. Passing weights throws an error. A minified build is in [mhsl-chroma.min.js](./mhsl-chroma.min.js), and its types are in [mhsl-chroma.d.ts](./mhsl-chroma.d.ts). The same for shaders is [mhsl-chroma.glsl](../glsl/README.md#chroma-only-without-tables).

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mHSL chroma GLSL test</title>
+<style>
+  body { font: 14px/1.5 ui-monospace, Menlo, monospace; margin: 2rem; color: #222; background: #fff; }
+  table { border-collapse: collapse; margin-bottom: 1.5rem; }
+  td, th { padding: 0.2rem 1.2rem 0.2rem 0; text-align: left; }
+  td.n { text-align: right; }
+  .pass { color: #1a7f37; }
+  .fail { color: #c62828; }
+</style>
+</head>
+<body>
+<h1>mHSL chroma GLSL test</h1>
+<p>Runs glsl/mhsl-chroma.glsl on this GPU and compares it with js/mhsl-chroma.js: mHSL to sRGB on a grid, sRGB to mHSL on a grid, the round trip in the shader, and the six corners of sRGB at s = 1. It also times a picker plane against glsl/mhsl.glsl at the same weights. Serve the repository root over HTTP and open this page.</p>
+<div id="results">Running…</div>
+<script type="module">import(`./chroma.js?${Date.now()}`);  // never a cached copy after a change</script>
+</body>
+</html>
