@@ -1,6 +1,6 @@
 # aLCh26 and mHSL
 
-This document defines aLCh26 (appearance LCh, version 2026) and mHSL (modulated HSL): how they are built, how to convert to and from RGB, and why each part is the way it is. What the two spaces are for and how to choose the weights is in the [README](README.md). How mHSL compares with other picker spaces is in [comparison.md](comparison.md).
+This document defines aLCh26 (appearance LCh, version 2026) and mHSL (modulated HSL): how they are built, how to convert to and from RGB, and why each part is the way it is. What the two spaces are for and how to choose the weights is in the [README](README.md). How mHSL compares with other picker spaces is in [comparison.md](comparison.md). Reference values to check an implementation against, for aLCh26 and for mHSL at each named weight setting, are in [reference-values.md](reference-values.md).
 
 - [aLCh26](#alch26)
   - [Lightness ℓ](#lightness-ℓ)

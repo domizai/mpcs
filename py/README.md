@@ -230,3 +230,9 @@ The tests compare the package with reference values from the implementation mHSL
 ```bash
 cd py && uv run --group dev pytest
 ```
+
+The package also prints the [reference values](../reference-values.md) of the definition, for checking other implementations against: aLCh26 in both directions, and mHSL in both directions at each named weight setting. [tools/make-reference-values.py](./tools/make-reference-values.py) writes them, with `--check` fails if they are out of date, and the tests run that check:
+
+```bash
+uv run --project py python py/tools/make-reference-values.py
+```
