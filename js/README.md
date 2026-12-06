@@ -251,7 +251,7 @@ fromSrgb([0.2, 0.4, 0.6]);              // { h: 251.25, s: 0.75, l: 41.72 }
 toHex(toSrgb({ h: 30, s: 1, l: 60 }));  // '#e06b00'
 ```
 
-It has `toLinear()`, `toSrgb()`, `fromLinear()` and `fromSrgb()` without the weights, the aLCh26 functions, `decode()`, `encode()`, `toHex()`, `to8bit()`, and `gamutEdge(ell, theta)`, the sRGB gamut edge at an aLCh26 lightness and OKLab hue. Passing weights throws an error. A minified build is in [mhsl-chroma.min.js](./mhsl-chroma.min.js), and its types are in [mhsl-chroma.d.ts](./mhsl-chroma.d.ts).
+It has `toLinear()`, `toSrgb()`, `fromLinear()` and `fromSrgb()` without the weights, the aLCh26 functions, `decode()`, `encode()`, `toHex()`, `to8bit()`, and `gamutEdge(ell, theta)`, the sRGB gamut edge at an aLCh26 lightness and OKLab hue. Passing weights throws an error. A minified build is in [mhsl-chroma.min.js](./mhsl-chroma.min.js), and its types are in [mhsl-chroma.d.ts](./mhsl-chroma.d.ts). The same for shaders is [mhsl-chroma.glsl](../glsl/README.md#chroma-only-without-tables).
 
 
 # Functions
