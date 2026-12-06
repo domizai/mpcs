@@ -116,6 +116,8 @@ export function alchToXyz(alch: Alch): Rgb;
 export function alchFromLinear(linear: Rgb): Alch;
 /** aLCh26 to linear-light sRGB, unclipped. */
 export function alchToLinear(alch: Alch): Rgb;
+/** The largest aLCh26 colourfulness inside the gamut (sRGB if left out) at aLCh26 lightness l and OKLab hue h. */
+export function gamutEdge(l: number, h: number, options?: Options): number;
 
 /** Normalised weights. Throws if a weight is outside 0–1. */
 export function normaliseWeights(weights?: Weights): Weights;

@@ -1,11 +1,36 @@
 // Gamuts as plug-ins: sRGB by default, Display P3 from mhsl-p3.js, passed in the options as { gamut }.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import mhsl, { srgb, toSrgb, toLinear, toChannels, fromSrgb, fromLinear, fromChannels, alchFromLinear, decode } from '../mhsl.js';
+import mhsl, { srgb, toSrgb, toLinear, toChannels, fromSrgb, fromLinear, fromChannels, alchFromLinear, alchToXyz, gamutEdge, decode } from '../mhsl.js';
 import p3 from '../mhsl-p3.js';
 
 const close = (a, b, tol) => Math.abs(a - b) <= tol;
 const P3 = { gamut: p3 };
+
+const invert = ([[a, b, c], [d, e, f], [g, h, i]]) => {
+  const A = e * i - f * h, B = f * g - d * i, C = d * h - e * g, det = a * A + b * B + c * C;
+  return [[A, c * h - b * i, b * f - c * e], [B, a * i - c * g, c * d - a * f], [C, b * g - a * h, a * e - b * d]]
+    .map((row) => row.map((x) => x / det));
+};
+
+test('gamutEdge is the largest colourfulness inside the gamut', () => {
+  for (const gamut of [srgb, p3]) {
+    const T = invert(gamut.rgbToXyz);
+    // inside with the conversions' tolerance
+    const inside = (l, c, h) => {
+      const xyz = alchToXyz({ l, c, h }), rgb = T.map((r) => r[0] * xyz[0] + r[1] * xyz[1] + r[2] * xyz[2]);
+      const top = Math.max(...rgb);
+      return Math.min(...rgb) >= -1e-3 * Math.max(top, 0) && top <= 1.001;
+    };
+    for (let l = 5; l <= 100; l += 5) for (let h = 0; h < 360; h += 5) {
+      const c = gamutEdge(l, h, { gamut });
+      assert.ok(inside(l, c * (1 - 1e-6), h) && !inside(l, c * (1 + 1e-6) + 1e-6, h), `${gamut.name}, l ${l}, h ${h}: ${c}`);
+    }
+  }
+  assert.equal(gamutEdge(0, 30), 0);
+  assert.equal(gamutEdge(50, 400), gamutEdge(50, 40));
+  assert.ok(gamutEdge(50, 140, P3) > gamutEdge(50, 140));
+});
 
 test('sRGB is the default gamut', () => {
   for (const w of [[0, 1, 0], [1, 0, 0], [1, 1, 1]]) {

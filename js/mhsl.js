@@ -781,6 +781,54 @@ export function fromChannels(rgb, weights, options) {
   return hslOf([decode(rgb[0]), decode(rgb[1]), decode(rgb[2])], gamut, weights, gamut, options);
 }
 
+// The edge of the gamut in use at lightness ell and OKLab hue theta, by false position (Illinois) to 10⁻⁹, between two
+// colourfulnesses next to the table's value. Where rays leave the gamut and come back in (its SPLIT), it bisects from 0
+// to 160 instead, as the table was made, since false position can land on the other stretch.
+function edgeOf(ell, theta) {
+  const SPLIT = G.SPLIT;
+  const margin = (c, hJ = NaN, slope = 1) => { linearOf(ell, c, theta, hJ, slope); return fitMargin(c, theta); };
+  if (margin(0) < 0) return 0;          // not even the grey fits
+  if (theta >= SPLIT[0] && theta <= SPLIT[1] && ell <= SPLIT[2]) {
+    let lo = 0, hi = 160;
+    for (let k = 0; k < 28; k++) {
+      const mid = (lo + hi) / 2;
+      if (margin(mid) >= 0) lo = mid; else hi = mid;
+    }
+    return lo;
+  }
+  let lo = 0, gLo = 1, hLo = NaN, sLo = 1, hi = 160, gHi = -1;
+  const guess = c1Of(edgeSurface(G), theta, ell);
+  for (const c of [guess, 0.99 * guess, 1.01 * guess]) {
+    if (!(c > lo && c < hi)) continue;
+    const g = margin(c, hLo, sLo);
+    if (g >= 0) { lo = c; gLo = g; hLo = solvedHJ; sLo = solvedSlope; } else { hi = c; gHi = g; }
+  }
+  if (hi === 160) gHi = margin(160);
+  if (gHi >= 0) return 160;
+  for (let i = 0, kept = 0; i < 100 && hi - lo > 1e-9 * hi; i++) {
+    let m = lo + ((hi - lo) * gLo) / (gLo - gHi);
+    if (!(m > lo && m < hi)) m = (lo + hi) / 2;
+    const g = margin(m, hLo, sLo);
+    if (g >= 0) {
+      lo = m; gLo = g; hLo = solvedHJ; sLo = solvedSlope;
+      if (kept === 2) gHi /= 2;
+      kept = 2;
+    } else {
+      hi = m; gHi = g;
+      if (kept === 1) gLo /= 2;
+      kept = 1;
+    }
+  }
+  return lo;
+}
+
+/** The gamut edge: the largest aLCh26 colourfulness inside the gamut at aLCh26 lightness l and OKLab hue h, with the
+ *  tolerance of the conversions. options.gamut: the gamut (sRGB if left out). */
+export function gamutEdge(l, h, options) {
+  use(optionGamut(options));
+  return edgeOf(clamp(l, 0, 100), mod(h, 360));
+}
+
 // --- between gamuts ------------------------------------------------------------
 
 // Gamma-encoded channels of one gamut in another, unclipped: values outside 0–1 lie outside the target.

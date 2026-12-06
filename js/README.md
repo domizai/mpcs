@@ -277,6 +277,9 @@ alchFromLinear(linear: Rgb): Alch
 
 // Unclipped: values outside 0–1 lie outside sRGB
 alchToLinear(alch: Alch): Rgb
+
+// The largest c inside the gamut (sRGB if left out) at lightness l and hue h
+gamutEdge(l: number, h: number, options?: Options): number
 ```
 
 **Weights, transfer function, formatting and parsing**
