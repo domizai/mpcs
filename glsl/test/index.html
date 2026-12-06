@@ -15,7 +15,7 @@
 </head>
 <body>
 <h1>mHSL GLSL test</h1>
-<p>Runs glsl/mhsl.glsl on this GPU and compares it with js/mhsl.js, for each of the seven named weight settings, checks that s = 1 changes smoothly as the hue weight moves, and that s = 1 reaches the corners of the gamut (red, yellow, green, cyan, blue, magenta) exactly. Serve the repository root over HTTP and open this page. <a href="?gamut=p3">?gamut=p3</a> tests glsl/mhsl-p3.glsl against js/mhsl.js with js/mhsl-p3.js, <a href="?">without</a> the sRGB file.</p>
+<p>Runs glsl/mhsl.glsl on this GPU and compares it with js/mhsl.js, for each of the seven named weight settings, checks that s = 1 changes smoothly as the hue weight moves, and that s = 1 reaches the corners of the gamut (red, yellow, green, cyan, blue, magenta) exactly. It also checks aLCh26 both ways against js/mhsl.js. Serve the repository root over HTTP and open this page. <a href="?gamut=p3">?gamut=p3</a> tests glsl/mhsl-p3.glsl against js/mhsl.js with js/mhsl-p3.js, <a href="?">without</a> the sRGB file.</p>
 <div id="results">Running…</div>
 <script type="module">import(`./test.js?${Date.now()}`);  // never a cached copy after a change</script>
 </body>

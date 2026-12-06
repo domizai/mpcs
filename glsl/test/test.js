@@ -8,8 +8,10 @@
 //   neighbouring settings against the libraries' largest step.
 //   Corners: at the default weights, s = 1 at the h and l of red, yellow, green, cyan, blue and magenta
 //   (from mhsl.js) gives them exactly, and they come back at s = 1.
+//   aLCh26, in a shader of its own: 8-bit sRGB to aLCh26 and back, and aLCh26 to sRGB over a picker's
+//   range, judged inside sRGB on the channels and everywhere on the side of the edge a colour falls.
 
-import { toChannels, fromChannels } from '../../js/mhsl.js';
+import { toChannels, fromChannels, alchFromLinear, alchToLinear, decode, encode } from '../../js/mhsl.js';
 import p3 from '../../js/mhsl-p3.js';
 
 // The gamut under test: its shader file, its gamut module, and the shader functions to call (in the
@@ -88,6 +90,31 @@ void main() {
   o = vec4(${GAMUT.to}(vec3(q.x * 360.0, 1.0, q.y * 100.0), uWeights), 1.0);
 }`;
 
+// aLCh26: 8-bit sRGB every 15 to aLCh26 (kind 0) and back to linear sRGB (1), and aLCh26 to linear sRGB
+// (2) with h every 5° down the rows, and l every 2.5 and c every 2.5 up to 100 across (sRGB reaches 94).
+// Its plane is a lightness slice at l 50, hue across and c up.
+const ALCH = { hues: 72, ls: 41, cs: 41 };
+const alchInput = (x, y) => ({ l: Math.floor(x / ALCH.cs) * 2.5, c: (x % ALCH.cs) * 2.5, h: y * 5 });
+const ALCH_KINDS = { alchFrom: 0, alchRoundTrip: 1, alchTo: 2 };
+const ALCH_LIMITS = { l: 0.01, c: 0.01, h: 0.01, roundTrip: 0.5 / 255, to: 0.5 / 255 };
+const ALCH_MAIN = `
+uniform int uKind;
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  vec3 lch;
+  if (uKind == 2) {
+    lch = vec3(float(p.x / ${ALCH.cs}) * 2.5, float(p.x % ${ALCH.cs}) * 2.5, float(p.y) * 5.0);
+  } else {
+    lch = mhslAlchFromLinear(mhslDecode(vec3(float(p.x % ${INV.n}), float(p.x / ${INV.n}), float(p.y)) * 15.0 / 255.0));
+  }
+  o = vec4(uKind == 0 ? lch : mhslAlchToLinear(lch), 1.0);
+}`;
+const ALCH_PLANE = `
+void main() {
+  vec2 q = gl_FragCoord.xy / 1024.0;
+  o = vec4(mhslAlchToLinear(vec3(50.0, q.y * 100.0, q.x * 360.0)), 1.0);
+}`;
+
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 // What the page is doing, and the results so far, so that an error can say where it happened.
 let where = 'starting';
@@ -97,7 +124,7 @@ const trace = (line) => steps.push(line);
 const nans = (a) => { let n = 0; for (let i = 0; i < a.length; i++) if (Number.isNaN(a[i])) n++; return n; };
 const status = (text) => { where = text; document.getElementById('results').textContent = text; };
 
-async function createRunner(library) {
+async function createRunner(library, { main = MAIN, plane: planeMain = PLANE, kinds = KINDS } = {}) {
   const canvas = document.createElement('canvas');
   let lost = false;
   canvas.addEventListener('webglcontextlost', (e) => { lost = true; e.preventDefault(); });
@@ -162,7 +189,7 @@ async function createRunner(library) {
     }
     return { prog, seconds };
   }
-  const { prog: p, seconds: compileSeconds } = await build(MAIN, 'Compiling');
+  const { prog: p, seconds: compileSeconds } = await build(main, 'Compiling');
   trace(`compiled the tests in ${compileSeconds.toFixed(1)} s`);
   // The plane is timed with a shader of its own, as a picker would use it: compiled when first timed.
   let plane = null;
@@ -171,7 +198,7 @@ async function createRunner(library) {
     where = `${where.replace(/ \[.*\]$/, '')} [${name}]`;
     const prog = name === 'plane' ? plane : p;
     gl.useProgram(prog);
-    if (prog === p) gl.uniform1i(gl.getUniformLocation(p, 'uKind'), KINDS[name]);
+    if (prog === p) gl.uniform1i(gl.getUniformLocation(p, 'uKind'), kinds[name]);
     if (name === 'corners') gl.uniform3fv(gl.getUniformLocation(p, 'uCorner'), cornerHsl().flatMap(({ h, l }) => [h, 1, l]));
     gl.uniform3f(gl.getUniformLocation(prog, 'uWeights'), ...weights);
     return prog;
@@ -182,7 +209,7 @@ async function createRunner(library) {
   const timer = gl.getExtension('EXT_disjoint_timer_query_webgl2');
   async function time(name, weights, width, height, reps = 9) {
     if (name === 'plane' && !plane) {
-      plane = (await build(PLANE, 'Compiling the plane')).prog;
+      plane = (await build(planeMain, 'Compiling the plane')).prog;
       trace('compiled the plane');
     }
     const p = use(name, weights);
@@ -372,6 +399,62 @@ async function testCorners({ run }) {
   return { max, s, worst };
 }
 
+// mhslMargin: how far a colour in linear light lies inside the gamut, negative outside.
+function margin([r, g, b]) {
+  const top = Math.max(r, g, b);
+  const m = Math.min(Math.min(r, g, b) + 1e-3 * Math.max(top, 0), 1.001 - top);
+  return Number.isNaN(m) ? -1 : m;
+}
+
+// aLCh26 against mhsl.js. From sRGB: the largest Δl, Δc, and Δh where c is above 1. The round trip and
+// aLCh26 to sRGB: the largest channel difference, gamma-encoded, the latter for colours inside sRGB. And
+// how many colours fall on the wrong side of the edge by mhslMargin, as a picker would mask them,
+// leaving out those within 0.001 of it.
+async function testAlch({ run, time }) {
+  const res = {};
+  {
+    const W = INV.n * INV.n, H = INV.n;
+    const { out } = await run('alchFrom', [0, 1, 0], W, H);
+    let dl = 0, dc = 0, dh = 0;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const ref = alchFromLinear(invInput(x, y).map(decode));
+      const k = 4 * (y * W + x);
+      dl = Math.max(dl, Math.abs(out[k] - ref.l));
+      dc = Math.max(dc, Math.abs(out[k + 1] - ref.c));
+      if (ref.c > 1) dh = Math.max(dh, hueDiff(out[k + 2], ref.h));
+    }
+    res.from = { dl, dc, dh };
+  }
+  {
+    const W = INV.n * INV.n, H = INV.n;
+    const { out } = await run('alchRoundTrip', [0, 1, 0], W, H);
+    let max = 0;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const rgb = invInput(x, y), k = 4 * (y * W + x);
+      max = Math.max(max, ...[0, 1, 2].map((i) => Math.abs(encode(out[k + i]) - rgb[i])));
+    }
+    res.roundTrip = max;
+  }
+  {
+    const W = ALCH.ls * ALCH.cs, H = ALCH.hues;
+    const { out } = await run('alchTo', [0, 1, 0], W, H);
+    let max = 0, inside = 0, wrong = 0;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const ref = alchToLinear(alchInput(x, y)), k = 4 * (y * W + x);
+      const got = [out[k], out[k + 1], out[k + 2]];
+      const mRef = margin(ref), mGot = margin(got);
+      if (mRef >= 0) {
+        inside++;
+        max = Math.max(max, ...[0, 1, 2].map((i) => Math.abs(encode(got[i]) - encode(ref[i]))));
+      }
+      if ((mRef > 1e-3 && mGot < 0) || (mRef < -1e-3 && mGot >= 0)) wrong++;
+    }
+    res.to = { max, inside, wrong, n: W * H };
+  }
+  res.planeMs = await time('plane', [0, 1, 0], 1024, 1024);
+  return res;
+}
+
 const cls = (ok) => (ok ? 'pass' : 'fail');
 const fmt255 = (x) => `${(x * 255).toFixed(2)}/255`;
 
@@ -443,6 +526,38 @@ async function main() {
     </table>
     <p>Steps in ΔE × 100 between neighbouring settings, s every 1/${SWEEP.steps}, at s = 1 on ${SWEEP.hues * SWEEP.ls} colours. A pass needs the shader's largest step to stay within 1.5 times the libraries'.</p>
     <p class="${cls(cornersPass)}">Corners at (0, 1, 0): s = 1 at their h and l differs from them by at most ${fmt255(corners.max)}${corners.worst ? ` (at ${corners.worst.join(', ')})` : ''}, and they come back with s ${corners.s.toFixed(5)} or more. A pass needs at most 0.5/255 and s 0.999.</p>`);
+  }
+  {
+    const L = ALCH_LIMITS;
+    status('aLCh26: compiling…');
+    const runner = await createRunner(library, { main: ALCH_MAIN, plane: ALCH_PLANE, kinds: ALCH_KINDS });
+    status('aLCh26: testing…');
+    const r = await testAlch(runner);
+    runner.dispose();
+    const pass = {
+      from: r.from.dl <= L.l && r.from.dc <= L.c && r.from.dh <= L.h,
+      roundTrip: r.roundTrip <= L.roundTrip,
+      to: r.to.max <= L.to,
+      wrong: r.to.wrong === 0,
+    };
+    const alchPass = Object.values(pass).every(Boolean);
+    allPass &&= alchPass;
+    console.log(JSON.stringify({ alch: r }));
+    summary.push(`aLCh26 (compiled in ${runner.compileSeconds.toFixed(1)} s) dl ${r.from.dl.toFixed(5)} dc ${r.from.dc.toFixed(5)} `
+      + `dh ${r.from.dh.toFixed(4)} rt ${fmt255(r.roundTrip)} to ${fmt255(r.to.max)} wrong side ${r.to.wrong} slice ${r.planeMs.toFixed(2)} ms`,
+      alchPass ? 'PASS' : 'FAIL');
+    sections.push(`<h2>aLCh26: <span class="${cls(alchPass)}">${alchPass ? 'pass' : 'fail'}</span></h2>
+    <p>Compiled in ${runner.compileSeconds.toFixed(1)} s.</p>
+    <table>
+      <tr><th>From sRGB, largest Δl / Δc / Δh</th><th>Round trip</th><th>To sRGB, inside it (colours)</th><th>Wrong side of the edge</th><th>1024 × 1024 slice</th></tr>
+      <tr><td class="n ${cls(pass.from)}">${r.from.dl.toFixed(5)} / ${r.from.dc.toFixed(5)} / ${r.from.dh.toFixed(4)}°</td>
+        <td class="n ${cls(pass.roundTrip)}">${fmt255(r.roundTrip)}</td>
+        <td class="n ${cls(pass.to)}">${fmt255(r.to.max)} (${r.to.inside})</td>
+        <td class="n ${cls(pass.wrong)}">${r.to.wrong} of ${r.to.n}</td>
+        <td class="n">${r.planeMs.toFixed(2)} ms</td></tr>
+    </table>
+    <p>Limits: Δl ${L.l}, Δc ${L.c}, Δh ${L.h}° (where c is above 1), round trip ${fmt255(L.roundTrip)}, to sRGB ${fmt255(L.to)}, none on the wrong side.
+    To sRGB covers h every 5°, l every 2.5 and c every 2.5 up to 100.</p>`);
   }
   document.getElementById('results').innerHTML = `
     <p class="${cls(allPass)}" id="verdict">${GAMUT.file} (${GAMUT.name}): ${allPass ? 'All tests pass.' : 'Some tests fail.'}</p>
