@@ -1,6 +1,6 @@
 # mHSL JavaScript module
 
-The mHSL colour space (modulated HSL) and its base space aLCh26 (appearance LCh) as an ES module with no dependencies. Use either the single minified file [mhsl.min.js](./mhsl.min.js), or the source [mhsl.js](./mhsl.js) together with [mhsl-table.js](./mhsl-table.js), its gamut table, which has to sit next to it. Both give exactly the same results. s refers to the sRGB gamut by default. Other gamuts, such as Display P3, plug in as modules of their own (see [Gamuts](#gamuts)). What the two spaces are and how they are built is in the [main README](../README.md) and in [colour-space.md](../colour-space.md). The ranges of h, s and l and the meaning of the weights are in [Coordinates and weights](../README.md#coordinates-and-weights).
+The mHSL colour space (modulated HSL) and its base space aLCh26 (appearance LCh) as an ES module with no dependencies. Use either the single minified file [mhsl.min.js](./mhsl.min.js), or the source [mhsl.js](./mhsl.js) together with [mhsl-table.js](./mhsl-table.js), its gamut table, which has to sit next to it. Both give exactly the same results. s refers to the sRGB gamut by default. Other gamuts, such as Display P3, plug in as modules of their own (see [Gamuts](#gamuts)). What the two spaces are and how they are built is in the [main README](../README.md) and in [colour-space.md](../colour-space.md).
 
 - [Basic usage](#basic-usage)
 - [Properties](#properties)
@@ -334,7 +334,7 @@ cd js && npm install && npm test
 
 # Chroma only, without the table
 
-[mhsl-chroma.js](./mhsl-chroma.js) is mHSL with the weights fixed to (0, 1, 0), chroma only, in sRGB. It has no gamut table. When a colour is converted, it works out the few nodes of the table that the colour needs, and keeps them in a small cache. mhsl-chroma.js is smaller than mhsl.hs, but slower per colour. 
+[mhsl-chroma.js](./mhsl-chroma.js) is mHSL with the weights fixed to (0, 1, 0), chroma only, in sRGB. It has no gamut table. When a colour is converted, it works out the few nodes of the table that the colour needs, and keeps them in a small cache. mhsl-chroma.js is smaller than mhsl.js, but slower per colour.
 
 | | mhsl.js | mhsl-chroma.js |
 |---|---|---|
@@ -342,7 +342,7 @@ cd js && npm install && npm test
 | Gamuts | sRGB, Display P3 | sRGB |
 | Colour object | yes | no, functions only |
 | Size, minified and compressed (gzip) | 169 kB | 5 kB |
-| Performance | – | ~50x slower |
+| Performance | – | 50 × slower (2 × in gradients) |
 
 ```js
 import { fromSrgb, toSrgb, toHex } from './mhsl-chroma.js';

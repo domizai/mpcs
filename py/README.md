@@ -1,6 +1,6 @@
 # mHSL for Python
 
-The mHSL colour space (modulated HSL) and its base space aLCh26 (appearance LCh) as a Python package. It depends only on NumPy. s refers to the sRGB gamut by default. Other gamuts, such as Display P3, come with the package (see [Gamuts](#gamuts)). What the two spaces are and how they are built is in the [main README](../README.md) and in [colour-space.md](../colour-space.md). The ranges of h, s and l and the meaning of the weights are in [Coordinates and weights](../README.md#coordinates-and-weights).
+The mHSL colour space (modulated HSL) and its base space aLCh26 (appearance LCh) as a Python package. It depends only on NumPy. s refers to the sRGB gamut by default. Other gamuts, such as Display P3, come with the package (see [Gamuts](#gamuts)). What the two spaces are and how they are built is in the [main README](../README.md) and in [colour-space.md](../colour-space.md).
 
 ```python
 import mhsl

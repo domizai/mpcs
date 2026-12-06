@@ -1,9 +1,9 @@
 # Reference values of aLCh26 and mHSL
 
-Values to check an implementation of [aLCh26 and mHSL](colour-space.md) against. They come from the Python package in [py/](py/README.md), the reference implementation, and are written by [make-reference-values.py](py/tools/make-reference-values.py).
+Values to check an implementation of [aLCh26 (appearance LCh) and mHSL (modulated HSL)](colour-space.md) against. They come from the Python package in [py/](py/README.md), the reference implementation, and are written by [make-reference-values.py](py/tools/make-reference-values.py).
 
 - All values are rounded to six decimals. Each output is computed from its input as printed.
-- XYZ is relative to the white, with Y = 1 for white (D65). sRGB is gamma-encoded, from 0 to 1, unless it is given as hex or 8-bit values (0–255). Its matrix to XYZ is the one of IEC 61966-2-1.
+- XYZ is relative to the white, with Y = 1 for white (D65). sRGB is gamma-encoded, from 0 to 1, unless it is given as hex or 8-bit values (0–255). Its matrix to XYZ is the one of IEC 61966-2-1, of the International Electrotechnical Commission.
 - mHSL coordinates are as in the libraries: h in degrees, s from 0 to 1 and l from 0 to 100. colour-space.md writes them as H, S and L from 0 to 1.
 
 - [aLCh26: XYZ to aLCh26](#alch26-xyz-to-alch26)
@@ -38,7 +38,7 @@ The XYZ of the sRGB colours in the mHSL tables below, and in the last row the D6
 
 ## aLCh26: aLCh26 to XYZ
 
-CAM16's own hue is solved for so that the colour has OKLab hue θ (see [the inverse](colour-space.md#the-inverse)), here to 1e-10°. All six are real colours inside sRGB. The last is a grey, whose θ doesn't matter.
+The hue of CAM16 (colour appearance model 2016) is solved for so that the colour has OKLab hue θ (see [the inverse](colour-space.md#the-inverse)), here to 10⁻¹⁰°. All six are real colours inside sRGB. The last is a grey, whose θ doesn't matter.
 
 | ℓ | c | θ | X | Y | Z |
 |---:|---:|---:|---:|---:|---:|

@@ -67,4 +67,4 @@ In practice, (1, 0, 0) suits colours that should carry equal weight, such as cha
 
 # Implementations and gamut support
 
-[Python](py/README.md), [JavaScript](js/README.md) and [GLSL](glsl/README.md). Each supports sRGB (default) and Display P3. For the default weights alone, the JavaScript module and the shader also come without the gamut table, in sRGB only. 
+[Python](py/README.md), [JavaScript](js/README.md) and [GLSL](glsl/README.md). Each supports sRGB (default) and Display P3.

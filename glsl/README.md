@@ -1,6 +1,6 @@
 # mHSL in GLSL
 
-[mhsl.glsl](./mhsl.glsl) is the mHSL colour space (modulated HSL) and its base space aLCh26 (appearance LCh) for shaders in GLSL (OpenGL Shading Language). It is written for GLSL ES 3.00 (WebGL2) and desktop GLSL 1.30 and later. It needs `highp` floats. On Shadertoy, paste it into the Common tab. [mhsl-p3.glsl](./mhsl-p3.glsl) is the same for Display P3, the wider gamut of many recent displays, with the same functions, so swapping the file swaps the gamut (see [Gamuts](#gamuts)). What the two spaces are is in the [main README](../README.md) and in [colour-space.md](../colour-space.md). The ranges of h, s and l and the meaning of the weights are in [Coordinates and weights](../README.md#coordinates-and-weights).
+[mhsl.glsl](./mhsl.glsl) is the mHSL colour space (modulated HSL) and its base space aLCh26 (appearance LCh) for shaders in GLSL (OpenGL Shading Language). It is written for GLSL ES 3.00 (WebGL2) and desktop GLSL 1.30 and later. It needs `highp` floats. On Shadertoy, paste it into the Common tab. [mhsl-p3.glsl](./mhsl-p3.glsl) is the same for Display P3, the wider gamut of many recent displays, with the same functions, so swapping the file swaps the gamut (see [Gamuts](#gamuts)). What the two spaces are is in the [main README](../README.md) and in [colour-space.md](../colour-space.md).
 
 Try it on [Shadertoy](https://www.shadertoy.com/view/fffcW2).
 
@@ -155,7 +155,7 @@ uv run --project py python glsl/tools/build-tables.py --check
 
 # Chroma only, without tables
 
-[mhsl-chroma.glsl](./mhsl-chroma.glsl) is mHSL with the weights fixed to (0, 1, 0), chroma only, in sRGB. Apart from the 40 hue knots and a few constants it has no tables. For each colour it works out the gamut edge at the six surrounding nodes of the libraries' table. mhsl-chroma.glsl is smaller and about as fast as mhsl.glsl. It needs GLSL ES 3.00 (WebGL2) and `highp` floats.
+[mhsl-chroma.glsl](./mhsl-chroma.glsl) is mHSL with the weights fixed to (0, 1, 0), chroma only, in sRGB. Apart from the 40 hue knots and a few constants it has no tables. For each colour it works out the gamut edge at the six surrounding nodes of the libraries' table. mhsl-chroma.glsl is smaller than mhsl.glsl, but about 4 × slower. It needs GLSL ES 3.00 (WebGL2) and `highp` floats.
 
 ```glsl
 vec3 mhslToSrgb(vec3 hsl)       // gamma-encoded sRGB, 0–1
@@ -164,7 +164,7 @@ vec3 mhslToLinear(vec3 hsl)     // linear-light sRGB, 0–1
 vec3 mhslFromLinear(vec3 rgb)
 ```
 
-These have the same names as in mhsl.glsl, without the weights, so a shader at the default weights can swap one file for the other. 
+These have the same names as in mhsl.glsl, without the weights, so a shader at the default weights can swap one file for the other.
 
 | | mhsl.glsl | mhsl-chroma.glsl |
 |---|---|---|
@@ -173,8 +173,7 @@ These have the same names as in mhsl.glsl, without the weights, so a shader at t
 | aLCh26 functions | yes | no |
 | Size, comments included | 109 KB | 33 KB |
 
-In double precision, evaluated against the Python package, s differs by at most 1e-6 on 106'033 colours. Next to white, mHSL to sRGB differs from both by up to about 2e-4. 
-
+In double precision, s differs from the Python package by at most 10⁻⁶. Next to white, mHSL to sRGB differs by up to 2 × 10⁻⁴.
 `npm test` in js/ runs the shader as JavaScript against mhsl-chroma.js and the Python package, and checks that the chunk keeps to color-space's dialect ([chroma-glsl.test.js](../js/test/chroma-glsl.test.js)). To check it on your GPU, serve the repository root as above and open [/glsl/test/chroma.html](./test/chroma.html). It also times the plane against mhsl.glsl. The constants come from mhsl-chroma.js. [tools/build-chroma.mjs](./tools/build-chroma.mjs) writes them into mhsl-chroma.glsl, and with `--check` fails if they are out of date:
 
 ```bash

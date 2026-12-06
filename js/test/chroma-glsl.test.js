@@ -42,6 +42,7 @@ test('the generated constants are those of mhsl-chroma.js', () => {
 });
 
 test('the chunk keeps to the dialect of color-space', () => {
+  assert.ok(CHUNK.includes('vec3 lrgb_mhsl('), 'BEGIN CHUNK or END CHUNK is missing');
   const bad = [];
   if (/\?/.test(CHUNK)) bad.push('a ternary');
   if (/\bmod\s*\(/.test(CHUNK)) bad.push('mod(), not mod_()');

@@ -29,7 +29,7 @@ aLCh26 is CAM16 (Li et al. 2017) at one reference viewing condition, with the hu
 | Surround | average |
 | Adaptation | complete (D = 1, illuminant discounted) |
 
-With complete adaptation, greys of the display have colourfulness exactly 0, and white has lightness exactly 100.
+With complete adaptation, D65 greys have colourfulness exactly 0, and D65 white has lightness exactly 100.
 
 ### Lightness ℓ
 
