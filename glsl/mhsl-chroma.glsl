@@ -42,8 +42,6 @@ float spow_(float x, float p) { return sign(x) * pow(abs(x), p); }
 float atan2_(float y, float x) { return atan(y, x); }
 float mod_(float x, float y) { return x - y * floor(x / y); }
 
-// BEGIN CHUNK
-
 // BEGIN GENERATED (glsl/tools/build-chroma.mjs, from js/mhsl-chroma.js; don't edit)
 const float MHSL_DEG_ = 0.017453292519943295;
 // linear sRGB to XYZ (white Y = 1), its exact inverse, and the rounded inverse with which the table was made
@@ -797,8 +795,6 @@ vec3 mhsl_lrgb(vec3 c) {
 		mhsl_fin01_(MHSL_X10_ * xyz.x + MHSL_X11_ * xyz.y + MHSL_X12_ * xyz.z),
 		mhsl_fin01_(MHSL_X20_ * xyz.x + MHSL_X21_ * xyz.y + MHSL_X22_ * xyz.z));
 }
-
-// END CHUNK
 
 // --- For use without color-space ------------------------------------------------------------------------------
 
