@@ -496,10 +496,13 @@ vec3 mhslAlchFromXyz(vec3 xyz) {
 }
 
 // aLCh26 vec3(l, c, h) to CIE XYZ (white Y = 1). CAM16's own hue is solved for so that the colour
-// has OKLab hue h.
+// has OKLab hue h. Where the search ends 1° or more from h, at c of 0.5 or more, no real colour has
+// these coordinates, and it returns vec3(-1.0), outside every gamut (the libraries return NaN).
 vec3 mhslAlchToXyz(vec3 lch) {
   vec2 hs = vec2(mod(lch.z, 360.0), 1.0);
-  return mhslAlchToXyzFrom(lch, hs);
+  vec3 xyz = mhslAlchToXyzFrom(lch, hs);
+  if (lch.y >= 0.5 && !(abs(mhslWrap180(mhslOklabHue(xyz) - lch.z)) < 1.0)) return vec3(-1.0);
+  return xyz;
 }
 
 // Linear-light sRGB to aLCh26 (sRGB in every gamut, as in the libraries).

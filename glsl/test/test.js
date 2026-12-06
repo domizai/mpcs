@@ -91,10 +91,12 @@ void main() {
 }`;
 
 // aLCh26: 8-bit sRGB every 15 to aLCh26 (kind 0) and back to linear sRGB (1), and aLCh26 to linear sRGB
-// (2) with h every 5° down the rows, and l every 2.5 and c every 2.5 up to 100 across (sRGB reaches 94).
-// Its plane is a lightness slice at l 50, hue across and c up.
-const ALCH = { hues: 72, ls: 41, cs: 41 };
-const alchInput = (x, y) => ({ l: Math.floor(x / ALCH.cs) * 2.5, c: (x % ALCH.cs) * 2.5, h: y * 5 });
+// (2) with h every 5° down the rows, and across c every 2.5 up to 100 (sRGB reaches 94) and l every 0.25 up to 1.75,
+// next to black, where no real colour has much c, then every 2.5 up to 100. Its plane is a lightness slice at l 50,
+// hue across and c up.
+const ALCH = { hues: 72, ls: 48, cs: 41 };
+const alchL = (k) => (k < 8 ? k * 0.25 : (k - 7) * 2.5);
+const alchInput = (x, y) => ({ l: alchL(Math.floor(x / ALCH.cs)), c: (x % ALCH.cs) * 2.5, h: y * 5 });
 const ALCH_KINDS = { alchFrom: 0, alchRoundTrip: 1, alchTo: 2 };
 const ALCH_LIMITS = { l: 0.01, c: 0.01, h: 0.01, roundTrip: 0.5 / 255, to: 0.5 / 255 };
 const ALCH_MAIN = `
@@ -103,7 +105,8 @@ void main() {
   ivec2 p = ivec2(gl_FragCoord.xy);
   vec3 lch;
   if (uKind == 2) {
-    lch = vec3(float(p.x / ${ALCH.cs}) * 2.5, float(p.x % ${ALCH.cs}) * 2.5, float(p.y) * 5.0);
+    float k = float(p.x / ${ALCH.cs});
+    lch = vec3(k < 8.0 ? k * 0.25 : (k - 7.0) * 2.5, float(p.x % ${ALCH.cs}) * 2.5, float(p.y) * 5.0);
   } else {
     lch = mhslAlchFromLinear(mhslDecode(vec3(float(p.x % ${INV.n}), float(p.x / ${INV.n}), float(p.y)) * 15.0 / 255.0));
   }
@@ -399,17 +402,18 @@ async function testCorners({ run }) {
   return { max, s, worst };
 }
 
-// mhslMargin: how far a colour in linear light lies inside the gamut, negative outside.
+// mhslMargin: how far a colour in linear light lies inside the gamut, negative outside, relative to its brightest
+// channel, so that it tells inside from outside next to black too, where every channel is small.
 function margin([r, g, b]) {
   const top = Math.max(r, g, b);
   const m = Math.min(Math.min(r, g, b) + 1e-3 * Math.max(top, 0), 1.001 - top);
-  return Number.isNaN(m) ? -1 : m;
+  return Number.isNaN(m) ? -1 : m / Math.max(top, 1e-4);
 }
 
 // aLCh26 against mhsl.js. From sRGB: the largest Δl, Δc, and Δh where c is above 1. The round trip and
 // aLCh26 to sRGB: the largest channel difference, gamma-encoded, the latter for colours inside sRGB. And
 // how many colours fall on the wrong side of the edge by mhslMargin, as a picker would mask them,
-// leaving out those within 0.001 of it.
+// leaving out those within 0.001 of it, relative to their brightest channel.
 async function testAlch({ run, time }) {
   const res = {};
   {
@@ -557,7 +561,7 @@ async function main() {
         <td class="n">${r.planeMs.toFixed(2)} ms</td></tr>
     </table>
     <p>Limits: Δl ${L.l}, Δc ${L.c}, Δh ${L.h}° (where c is above 1), round trip ${fmt255(L.roundTrip)}, to sRGB ${fmt255(L.to)}, none on the wrong side.
-    To sRGB covers h every 5°, l every 2.5 and c every 2.5 up to 100.</p>`);
+    To sRGB covers h every 5°, c every 2.5 up to 100, and l every 0.25 up to 1.75, then every 2.5.</p>`);
   }
   document.getElementById('results').innerHTML = `
     <p class="${cls(allPass)}" id="verdict">${GAMUT.file} (${GAMUT.name}): ${allPass ? 'All tests pass.' : 'Some tests fail.'}</p>

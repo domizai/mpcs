@@ -254,10 +254,14 @@ export function alchFromXyz(xyz) {
   return { l: outJ, c: outM, h: oklabHueOf(x, y, z) };
 }
 
+// Whether the colour in XYZ, made for colourfulness c and OKLab hue h, missed that hue by 1° or more: then no real
+// colour has these coordinates.
+const missedHue = (c, h) => c >= 0.5 && !(Math.abs(wrap180(oklabHueOf(XYZ[0], XYZ[1], XYZ[2]) - h)) < 1);
+
 /** aLCh26 { l, c, h } to CIE XYZ (white Y = 1). NaN where no real colour has these coordinates. */
 export function alchToXyz({ l, c, h }) {
   xyzOf(l, c, h);
-  return [XYZ[0], XYZ[1], XYZ[2]];
+  return missedHue(c, h) ? [NaN, NaN, NaN] : [XYZ[0], XYZ[1], XYZ[2]];
 }
 
 // The matrices of the gamut in use, linear RGB to XYZ (R) and back (X), set by use() (see Gamuts below).
@@ -280,11 +284,12 @@ export function alchFromLinear([r, g, b]) {
   return alchFromXyz([R00 * r + R01 * g + R02 * b, R10 * r + R11 * g + R12 * b, R20 * r + R21 * g + R22 * b]);
 }
 
-/** aLCh26 to linear-light sRGB, unclipped: values outside 0–1 lie outside sRGB. */
+/** aLCh26 to linear-light sRGB, unclipped: values outside 0–1 lie outside sRGB. NaN where no real colour has these
+ *  coordinates. */
 export function alchToLinear({ l, c, h }) {
   use(srgb);
   linearOf(l, c, h);
-  return [LIN[0], LIN[1], LIN[2]];
+  return missedHue(c, h) ? [NaN, NaN, NaN] : [LIN[0], LIN[1], LIN[2]];
 }
 
 // --- mHSL axes ---------------------------------------------------------------

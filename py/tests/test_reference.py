@@ -26,6 +26,12 @@ def test_alch26_inverse():
     assert np.abs(xyz - G["inv_xyz"]).max() < 5e-9
 
 
+def test_alch26_inverse_without_a_real_colour():
+    # next to black, much colourfulness: the hue search misses h, as no real colour is there
+    xyz = alch26.to_xyz([0.5, 2, 50, 60], [90, 90, 30, 0], [285, 285, 30, 0])
+    assert np.isnan(xyz[:2]).all() and np.isfinite(xyz[2:]).all()
+
+
 @pytest.mark.parametrize("k", SETTINGS)
 def test_surface(k):
     ours = sf.c1_at(sf.surface(G[f"w{k}_weights"]), G["c1_theta"], G["c1_ell"])

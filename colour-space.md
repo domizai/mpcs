@@ -41,7 +41,7 @@ c is CAM16 colourfulness M and θ is the OKLab hue angle, atan2(b, a) in degrees
 
 ### The inverse
 
-From (ℓ, c, θ) back to XYZ, J = ℓ and M = c, and one quantity is found numerically: the CAM16 hue h such that the colour (J, M, h) has OKLab hue θ. It is found by the secant method on h: each step inverts CAM16 once and takes the slope of OKLab hue against CAM16 hue from the step before, with steps limited to 60°.
+From (ℓ, c, θ) back to XYZ, J = ℓ and M = c, and one quantity is found numerically: the CAM16 hue h such that the colour (J, M, h) has OKLab hue θ. It is found by the secant method on h: each step inverts CAM16 once and takes the slope of OKLab hue against CAM16 hue from the step before, with steps limited to 60°. Near black, some coordinates with much colourfulness belong to no real colour, and the search can't reach θ there. Where it ends 1° or more from θ, at c of 0.5 or more, there is no colour (NaN).
 
 ## mHSL
 

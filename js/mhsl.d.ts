@@ -114,7 +114,7 @@ export function alchFromXyz(xyz: Rgb): Alch;
 export function alchToXyz(alch: Alch): Rgb;
 /** Linear-light sRGB to aLCh26. */
 export function alchFromLinear(linear: Rgb): Alch;
-/** aLCh26 to linear-light sRGB, unclipped. */
+/** aLCh26 to linear-light sRGB, unclipped. NaN where no real colour has these coordinates. */
 export function alchToLinear(alch: Alch): Rgb;
 /** The largest aLCh26 colourfulness inside the gamut (sRGB if left out) at aLCh26 lightness l and OKLab hue h. */
 export function gamutEdge(l: number, h: number, options?: Options): number;

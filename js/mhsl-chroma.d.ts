@@ -36,7 +36,8 @@ export declare function alchToXyz(alch: Alch): Rgb;
 /** Linear-light sRGB to aLCh26. */
 export declare function alchFromLinear(rgb: Rgb): Alch;
 
-/** aLCh26 to linear-light sRGB, unclipped: values outside 0–1 lie outside sRGB. */
+/** aLCh26 to linear-light sRGB, unclipped: values outside 0–1 lie outside sRGB. NaN where no real colour has these
+ *  coordinates. */
 export declare function alchToLinear(alch: Alch): Rgb;
 
 /** One sRGB channel, gamma-encoded (0–1) to linear light. */

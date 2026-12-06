@@ -265,10 +265,13 @@ def _solve(l, c, theta, hJ=None, slope=None, iters: int = 40, tol: float = HUE_T
 def to_xyz(l, c, h):
     """(l, c, h) -> XYZ (white Y = 1). NaN where no real colour has these coordinates.
 
-    CAM16's own hue angle is solved for (secant method) so that the colour has OKLab hue h."""
+    CAM16's own hue angle is solved for (secant method) so that the colour has OKLab hue h. Where the search ends
+    1° or more from h, at c of 0.5 or more, no real colour has these coordinates."""
     l, c, h = np.broadcast_arrays(*(np.asarray(x, float) for x in (l, c, h)))
     shape = l.shape
-    xyz = _solve(l.ravel(), c.ravel(), h.ravel())[0]
+    c, h = c.ravel(), h.ravel()
+    xyz = _solve(l.ravel(), c, h)[0]
+    xyz[(c >= 0.5) & ~(np.abs(_wrap(_oklab_hue(xyz) - h % 360)) < 1)] = np.nan
     return xyz.reshape(shape + (3,))
 
 
@@ -289,5 +292,5 @@ def from_linear(rgb):
 
 
 def to_linear(l, c, h):
-    """(l, c, h) -> linear-light sRGB, unclipped: values outside 0–1 lie outside sRGB."""
+    """(l, c, h) -> linear-light sRGB, unclipped: values outside 0–1 lie outside sRGB. NaN as to_xyz()."""
     return to_xyz(l, c, h) @ XYZ_TO_RGB.T

@@ -61,6 +61,13 @@ test('close to mhsl.js at weights [0, 1, 0]', () => {
   assert.ok(ds < 1e-4, `s ${ds}`);
 });
 
+test('aLCh26 to XYZ is NaN where no real colour is', () => {
+  for (const [l, c, h] of [[0.5, 90, 285], [2, 90, 285]]) {
+    assert.ok(chroma.alchToXyz({ l, c, h }).every(Number.isNaN) && chroma.alchToLinear({ l, c, h }).every(Number.isNaN));
+  }
+  assert.ok(chroma.alchToXyz({ l: 50, c: 30, h: 30 }).every(Number.isFinite));
+});
+
 test('weights are refused', () => {
   assert.throws(() => chroma.toSrgb({ h: 0, s: 1, l: 50 }, [1, 0, 0]), /fixed weights/);
   assert.throws(() => chroma.fromSrgb([1, 0, 0], [0, 1, 0]), /fixed weights/);

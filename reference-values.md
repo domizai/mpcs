@@ -3,7 +3,7 @@
 Values to check an implementation of [aLCh26 (appearance LCh) and mHSL (modulated HSL)](colour-space.md) against. They come from the Python package in [py/](py/README.md), the reference implementation, and are written by [make-reference-values.py](py/tools/make-reference-values.py).
 
 - All values are rounded to six decimals. Each output is computed from its input as printed.
-- XYZ is relative to the white, with Y = 1 for white (D65). sRGB is gamma-encoded, from 0 to 1, unless it is given as hex or 8-bit values (0–255). Its matrix to XYZ is the one of IEC 61966-2-1, of the International Electrotechnical Commission.
+- XYZ is relative to the white, with Y = 1 for white (D65). sRGB (standard RGB) is gamma-encoded, from 0 to 1, unless it is given as hex or 8-bit values (0–255). Its matrix to XYZ is the one of IEC 61966-2-1, of the International Electrotechnical Commission.
 - mHSL coordinates are as in the libraries: h in degrees, s from 0 to 1 and l from 0 to 100. colour-space.md writes them as H, S and L from 0 to 1.
 
 - [aLCh26: XYZ to aLCh26](#alch26-xyz-to-alch26)

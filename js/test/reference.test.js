@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { alchFromLinear, alchToXyz, decode, srgb, toSrgb, fromSrgb } from '../mhsl.js';
+import { alchFromLinear, alchToXyz, alchToLinear, decode, srgb, toSrgb, fromSrgb } from '../mhsl.js';
 
 const G = JSON.parse(readFileSync(new URL('./golden.json', import.meta.url)));
 const angle = (a, b) => Math.abs((((a - b + 180) % 360) + 360) % 360 - 180);
@@ -26,6 +26,14 @@ test('aLCh26 to XYZ gives back the XYZ of the sRGB colours', () => {
     alchToXyz({ l, c, h }).forEach((x, k) => { d = Math.max(d, Math.abs(x - xyz[k])); });
   });
   assert.ok(d < 1e-9, `max difference ${d}`);
+});
+
+// Next to black, much colourfulness: the hue search misses h, as no real colour is there.
+test('aLCh26 to XYZ is NaN where no real colour is, as in the Python package', () => {
+  for (const [l, c, h] of [[0.5, 90, 285], [2, 90, 285]]) {
+    assert.ok(alchToXyz({ l, c, h }).every(Number.isNaN) && alchToLinear({ l, c, h }).every(Number.isNaN), `(${l}, ${c}, ${h})`);
+  }
+  for (const [l, c, h] of [[50, 30, 30], [60, 0, 0], [0.94, 60, 30]]) assert.ok(alchToXyz({ l, c, h }).every(Number.isFinite));
 });
 
 test('aLCh26 to XYZ matches reference-values.md', () => {
