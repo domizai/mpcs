@@ -75,7 +75,7 @@ c = S \cdot c_1(\theta, \ell), \qquad S \in [0, 1]
 
 c₁ starts from the edge of the gamut and is lowered by two operations. The weights set their strengths.
 
-**The gamut edge.** c_max(θ, ℓ) is the largest colourfulness at hue θ and lightness ℓ that is still inside the gamut. It is precomputed by bisection on a table: θ in 0.25° steps, and ℓ in steps of 0.1 below 20, 0.5 from 20 to 90, and 0.05 above 90 (1440 × 541 cells). For Display P3 the 0.05 steps start at 80 (1440 × 721 cells). A colour counts as inside the gamut if every linear channel is at least −0.001 times its brightest channel and at most 1.001. Why the tolerance and the finer steps: see [Gamut edge](#gamut-edge).
+**The gamut edge.** c_max(θ, ℓ) is the largest colourfulness at hue θ and lightness ℓ that is still inside the gamut. It is precomputed by bisection on a table (an implementation may instead work out the cells it needs when it needs them, by the same bisection): θ in 0.25° steps, and ℓ in steps of 0.1 below 20, 0.5 from 20 to 90, and 0.05 above 90 (1440 × 541 cells). For Display P3 the 0.05 steps start at 80 (1440 × 721 cells). A colour counts as inside the gamut if every linear channel is at least −0.001 times its brightest channel and at most 1.001. Why the tolerance and the finer steps: see [Gamut edge](#gamut-edge).
 
 **Evenness across hue,** strength s_θ. c₁ may change around the circle by at most k_θ in log colourfulness per degree. It is computed as a soft lower envelope over all hues θ′ at the same lightness:
 

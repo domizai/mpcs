@@ -13,7 +13,7 @@
   "main": "mhsl.js",
   "types": "mhsl.d.ts",
   "scripts": {
-    "build": "esbuild mhsl.js --bundle --minify --format=esm --legal-comments=none --banner:js=\"// mHSL 0.1.0, minified build of mhsl.js and mhsl-table.js\" --outfile=mhsl.min.js",
+    "build": "esbuild mhsl.js --bundle --minify --format=esm --legal-comments=none --banner:js=\"// mHSL 0.1.0, minified build of mhsl.js and mhsl-table.js\" --outfile=mhsl.min.js && esbuild mhsl-chroma.js --bundle --minify --format=esm --legal-comments=none --banner:js=\"// mHSL 0.1.0, chroma only, minified build of mhsl-chroma.js\" --outfile=mhsl-chroma.min.js",
     "test": "npm run build && node --test 'test/*.test.js'",
     "build-table": "cd .. && uv run --project py python js/tools/build-table.py",
     "golden": "cd .. && uv run --project py python js/tools/make-golden.py"
