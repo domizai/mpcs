@@ -263,10 +263,10 @@ def _solve(l, c, theta, hJ=None, slope=None, iters: int = 40, tol: float = HUE_T
 
 
 def to_xyz(l, c, h):
-    """(l, c, h) -> XYZ (white Y = 1). NaN where no real colour has these coordinates.
+    """(l, c, h) -> XYZ (white Y = 1). Coordinates no real colour has give NaN or a colour outside every gamut.
 
     CAM16's own hue angle is solved for (secant method) so that the colour has OKLab hue h. Where the search ends
-    1° or more from h, at c of 0.5 or more, no real colour has these coordinates."""
+    1° or more from h, at c of 0.5 or more, no real colour has these coordinates, and it returns NaN."""
     l, c, h = np.broadcast_arrays(*(np.asarray(x, float) for x in (l, c, h)))
     shape = l.shape
     c, h = c.ravel(), h.ravel()

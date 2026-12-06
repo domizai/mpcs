@@ -215,7 +215,7 @@ from mhsl import alch26
 
 # CIE XYZ, white Y = 1, D65
 l, c, h = alch26.from_xyz(xyz)      
-# NaN where no real colour has these coordinates
+# coordinates no real colour has give NaN or a colour outside every gamut
 xyz = alch26.to_xyz(l, c, h)        
 l, c, h = alch26.from_linear(rgb)
 # unclipped: values outside 0–1 lie outside sRGB

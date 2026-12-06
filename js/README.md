@@ -270,7 +270,7 @@ Lightness l (CAM16 J, 0–100; CAM16: colour appearance model 2016), colourfulne
 // CIE XYZ, white Y = 1, D65
 alchFromXyz(xyz: Rgb): Alch
 
-// NaN where no real colour has these coordinates
+// Coordinates no real colour has give NaN or a colour outside every gamut
 alchToXyz(alch: Alch): Rgb
 
 alchFromLinear(linear: Rgb): Alch

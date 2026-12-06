@@ -30,14 +30,14 @@ export declare function gamutEdge(ell: number, theta: number): number;
 /** CIE XYZ (white Y = 1, D65) to aLCh26. */
 export declare function alchFromXyz(xyz: Rgb): Alch;
 
-/** aLCh26 to CIE XYZ (white Y = 1). NaN where no real colour has these coordinates. */
+/** aLCh26 to CIE XYZ (white Y = 1). Coordinates no real colour has give NaN or a colour outside every gamut. */
 export declare function alchToXyz(alch: Alch): Rgb;
 
 /** Linear-light sRGB to aLCh26. */
 export declare function alchFromLinear(rgb: Rgb): Alch;
 
-/** aLCh26 to linear-light sRGB, unclipped: values outside 0–1 lie outside sRGB. NaN where no real colour has these
- *  coordinates. */
+/** aLCh26 to linear-light sRGB, unclipped: values outside 0–1 lie outside sRGB. Coordinates no real colour has give
+ *  NaN or a colour outside every gamut. */
 export declare function alchToLinear(alch: Alch): Rgb;
 
 /** One sRGB channel, gamma-encoded (0–1) to linear light. */

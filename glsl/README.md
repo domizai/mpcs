@@ -58,7 +58,7 @@ vec3 mhslEncode(vec3 linear)
 
 // aLCh26 from and to CIE XYZ (white Y = 1, D65) and linear-light sRGB, in both files
 vec3 mhslAlchFromXyz(vec3 xyz)
-vec3 mhslAlchToXyz(vec3 lch)        // vec3(-1.0) where no real colour has these coordinates
+vec3 mhslAlchToXyz(vec3 lch)        // coordinates no real colour has give vec3(-1.0) or a colour outside every gamut
 vec3 mhslAlchFromLinear(vec3 rgb)
 vec3 mhslAlchToLinear(vec3 lch)     // unclipped: values outside 0–1 lie outside sRGB
 
