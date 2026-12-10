@@ -13,7 +13,7 @@ This document compares mHSL with classic HSL and four other perceptual picker sp
 - [Lightness ramps](#lightness-ramps)
 - [Saturation ramps](#saturation-ramps)
 - [Measures](#measures)
-- [Summary](#summary)
+- [Conclusion](#conclusion)
 - [References](#references)
 
 ## Overview
@@ -171,9 +171,11 @@ mHSL's H doesn't depend on the weights, so it has one value per row.
 | Round trip, largest S error | 0.0017 | 0.0005 | 0.0004 | 0.0017 | 0.0004 | 0.0001 – 0.033 (0, 1, 0) |
 | S = 0 is an exact sRGB grey | yes | yes | yes | yes | no | yes |
 
-## Summary
+## Conclusion
 
 mHSL's strength is its weights. They let saturation be even across hue and lightness instead of always reaching the gamut edge, while hue and lightness stay perceptual at every setting. Its main weakness is the other side of that: evenness costs reach.
+
+Its practical weakness is aLCh26 itself. aLCh26 has no analytical inverse. Converting back to RGB needs a numerical search for CAM16's hue, and the gamut edge can't be solved in closed form either, so the edge has to be precomputed as a table. Converting aLCh26 to RGB also takes about seven times as long as converting OKLab, and every new weight setting costs a rebuild of the saturation surface. The table size and these costs make aLCh26 impractical as a colour space for pickers.
 
 ## References
 
