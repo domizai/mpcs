@@ -24,7 +24,11 @@ Hue and lightness can follow perception inside any gamut. Saturation can't. A ga
 
 The weights are a picker feature. They help to pick perceptually even colours in a cylindrical, HSL-like space, which on its own isn't perceptually uniform. Together they set a gamut-aware limit on colourfulness, so colours you pick together stay comparable across hue, across lightness, or both. 
 
-Even so, for precise colour selection, it is always recommended to pick colours directly in a perceptually uniform colour space such as aLCh26 or OKLCh, never in an HSL-like space.
+mHSL is especially practical for building palettes, as it represents a more perceptually uniform subspace, which results in more uniform palettes.
+
+![The same palette blended in mHSL with weights (1, 0, 0) and in aLCh26, with its swatches inside the shape of all screen colours](assets/palette-interpolation.png)
+
+The same palette, blended two ways: left in mHSL with weights (1, 0, 0), right in aLCh26. Try it in the [colour picker](https://mhsl.space/#UQCkp9PoDg8CwKKH0-iX59PoAgD06bAdNVciISEiISE). On the left, each column fades evenly into the next. On the right, a few colours jump out, like the bright yellow and cyan near the top.
 
 # Coordinates
 
